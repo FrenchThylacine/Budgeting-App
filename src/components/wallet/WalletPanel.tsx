@@ -52,6 +52,7 @@ const MOVEMENT_TYPES: { value: WalletEntryType; labelKey: string }[] = [
   { value: "personal", labelKey: "wallet.typePersonal" },
   { value: "transfer-in", labelKey: "wallet.typeTransferIn" },
   { value: "adjustment", labelKey: "wallet.typeAdjustment" },
+  { value: "fix", labelKey: "wallet.typeFix" },
   { value: "opening", labelKey: "wallet.typeOpening" },
 ];
 
@@ -806,7 +807,7 @@ const AllocationSheet: React.FC<{
 };
 
 /** Any other money movement: the user's own money in, or cash out. */
-const MovementSheet: React.FC<{
+export const MovementSheet: React.FC<{
   /**
    * The entry being edited, or nothing when one is being created.
    *
@@ -838,6 +839,9 @@ const MovementSheet: React.FC<{
   const [source, setSource] = useState(editing?.source ?? "");
   const [note, setNote] = useState(editing?.note ?? "");
   const [type, setType] = useState<WalletEntryType>(editing?.type ?? "personal");
+  const movementTypes = editing && !MOVEMENT_TYPES.some((option) => option.value === editing.type)
+    ? [{ value: editing.type, labelKey: TYPE_LABEL[editing.type] }, ...MOVEMENT_TYPES]
+    : MOVEMENT_TYPES;
 
   const parsed = Number(amount);
   const valid = Number.isFinite(parsed) && parsed !== 0 && source.trim() !== "" && date !== "";
@@ -926,7 +930,7 @@ const MovementSheet: React.FC<{
               value={type}
               onChange={(event) => setType(event.target.value as WalletEntryType)}
             >
-              {MOVEMENT_TYPES.map((option) => (
+              {movementTypes.map((option) => (
                 <option key={option.value} value={option.value}>
                   {t(option.labelKey)}
                 </option>

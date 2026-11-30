@@ -34,6 +34,9 @@ rendered check, run the app and verify each movement appears in one Wallet
 group; then inspect Settings → Financial history → Wallet history and Fixes.
 The Fixes tab opens by default and should include entries marked with Source
 `Fix` while those entries stay out of regular Wallet groups.
+In the active editable month, confirm that a Fix row can be edited and deleted;
+select an older month and unlock historical editing before repeating those
+actions. Confirm the Wallet movement-type dropdown includes `Fix`.
 
 ## Last recorded automated run — 2026-08-22
 

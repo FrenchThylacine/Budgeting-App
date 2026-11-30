@@ -5,14 +5,16 @@ import { walletState } from "../../domain/wallet";
 import { formatDualMoney, statusLabelKey } from "../../utils/formatters";
 import { formatDateTime } from "../../domain/dates";
 import { useBudgetStore } from "../../store/budgetStore";
-import type { AuditLog, AuditType, Settings, WalletHistoryArchiveEntry } from "../../domain/types";
+import type { AuditLog, AuditType, Settings, WalletEntry, WalletHistoryArchiveEntry } from "../../domain/types";
 import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Section } from "../ui/Section";
-import { AlertTriangle, CheckCircle2, Lock, ShieldAlert, StickyNote } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Lock, Pencil, ShieldAlert, StickyNote, Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n/useTranslation";
 import { resolveStoredText } from "../../domain/storedText";
 import { formatPeriodToken } from "../../domain/periods";
+import { MovementSheet } from "../wallet/WalletPanel";
 
 type Tab = "periods" | "closures" | "approvals" | "wallet" | "fixes" | "audit";
 
@@ -33,6 +35,9 @@ export const HistoryPanel: React.FC = () => {
   const { t, monthNames, formatDate } = useTranslation();
   const snapshot = useBudgetStore((s) => s.snapshot);
   const pruneWalletHistoryArchive = useBudgetStore((s) => s.pruneWalletHistoryArchive);
+  const updateWalletEntry = useBudgetStore((s) => s.updateWalletEntry);
+  const removeWalletEntry = useBudgetStore((s) => s.removeWalletEntry);
+  const mutable = useBudgetStore((s) => s.isCurrentPeriodMutable)();
   const calculation = useMemo(() => calculateYear(snapshot), [snapshot]);
   const setMonthlyNote = useBudgetStore((s) => s.setMonthlyNote);
   const [tab, setTab] = useState<Tab>("fixes");
@@ -40,6 +45,7 @@ export const HistoryPanel: React.FC = () => {
   /** Which month's note is being edited, and the text as it is being typed. */
   const [noteMonth, setNoteMonth] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [editingFix, setEditingFix] = useState<WalletEntry | null>(null);
 
   useEffect(() => {
     pruneWalletHistoryArchive();
@@ -402,10 +408,42 @@ export const HistoryPanel: React.FC = () => {
             <EmptyState title={t("wallet.historyEmpty")} description={t("wallet.internalCorrectionMarkerHint")} />
           ) : (
             <div className="item-list">
-              {internalCorrections.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
+              {internalCorrections.map((item) => {
+                const editable = mutable && item.date.slice(0, 7) === selectedMonthKey;
+                const edit = () => {
+                  const entry = Object.values(snapshot.years).flatMap((record) => record.walletEntries).find((candidate) => candidate.id === item.id);
+                  if (entry) setEditingFix(entry);
+                };
+                const remove = () => {
+                  if (editable && window.confirm(t("spending.confirmDelete"))) removeWalletEntry(item.id);
+                };
+                return <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} onEdit={editable ? edit : undefined} onDelete={editable ? remove : undefined} />;
+              })}
             </div>
           )}
         </Section>
+      )}
+
+      {editingFix && (
+        <MovementSheet
+          editing={editingFix}
+          onClose={() => setEditingFix(null)}
+          onSubmit={(input) => {
+            const treatAsReset = input.type === "adjustment"
+              && window.confirm(t("wallet.archiveBeforeFixConfirm", { date: input.date }));
+            updateWalletEntry(editingFix.id, {
+              amount: input.direction === "out" ? -Math.abs(input.amount) : Math.abs(input.amount),
+              currency: input.currency,
+              date: input.date,
+              year: Number(input.date.slice(0, 4)),
+              month: Number(input.date.slice(5, 7)),
+              source: input.source,
+              note: input.note,
+              type: input.type,
+            }, treatAsReset);
+            setEditingFix(null);
+          }}
+        />
       )}
 
       {/* ── Audit trail ── */}
@@ -489,7 +527,9 @@ const WalletHistoryRow: React.FC<{
   settings: Settings;
   t: (key: string, params?: Record<string, string | number | null | undefined>) => string;
   formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
-}> = ({ movement, settings, t, formatDate }) => {
+  onEdit?: () => void;
+  onDelete?: () => void;
+}> = ({ movement, settings, t, formatDate, onEdit, onDelete }) => {
   const out = movement.direction === "out";
   const displayCurrency = movement.displayCurrency ?? settings.walletCurrency ?? settings.baseCurrency;
   const showYear = movement.date.slice(0, 4) !== new Date().getFullYear().toString();
@@ -508,6 +548,12 @@ const WalletHistoryRow: React.FC<{
         </strong>
         {movement.currency !== displayCurrency && (
           <div className="text-footnote">≈ {formatMoney(movement.amountBase, displayCurrency, settings.currencyDisplayMode)}</div>
+        )}
+        {(onEdit || onDelete) && (
+          <div className="row-actions">
+            {onEdit && <Button size="sm" variant="ghost" icon onClick={onEdit} aria-label={t("common.edit")} title={t("common.edit")}><Pencil size={15} /></Button>}
+            {onDelete && <Button size="sm" variant="ghost" icon onClick={onDelete} aria-label={t("common.delete")} title={t("common.delete")}><Trash2 size={15} /></Button>}
+          </div>
         )}
       </div>
     </div>

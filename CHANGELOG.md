@@ -40,12 +40,14 @@ with one small fix gets a patch rather than a new minor.
 - Wallet History puts spending, budget allocations, wallet deposits/withdrawals,
   loans, budget-only changes and ordinary adjustments in exclusive categories.
   Budget-carry entries no longer appear twice.
-- Any non-loan wallet entry whose source is exactly `Fix` (case-insensitive) is
-  classified as an internal correction, regardless of its stored movement type.
-  Its original cash and budget effects are preserved while it is omitted from
-  ordinary movement totals and Wallet categories. Settings → Financial history
-  opens on a dedicated Fixes tab; edit a movement's Source to `Fix` to move it
-  there. Loan-linked entries remain in Loans.
+- Any non-loan wallet entry whose source is exactly `Fix` (case-insensitive),
+  or whose movement type is explicitly `Fix`, is classified as an internal
+  correction. Source-marked entries preserve their original cash and budget
+  effects; the explicit Fix type records a cash-only correction. Settings →
+  Financial history opens on a dedicated Fixes tab. Loan-linked entries remain
+  in Loans.
+- The Fixes tab provides edit/delete controls for the selected editable month.
+  The Wallet movement-type dropdown also offers `Fix` for cash-only corrections.
 - Monthly budget periods sum converted amounts once per month, then perform the
   carry chain in integer minor units using the base currency's decimal count.
   Historical edits and reset closes still recalculate from the ledger.
