@@ -125,12 +125,12 @@ export function walletEntryDate(entry: Pick<WalletEntry, "date" | "year" | "mont
 }
 
 /**
- * Old manual corrections were saved as adjustments with the exact source
- * label "Fix". Classify only that unambiguous legacy shape; loan movements
- * and other user adjustments remain in their ordinary categories.
+ * Legacy corrections were saved under several entry types, but use the exact
+ * source label "Fix". Classify that marker regardless of financial type so
+ * each row keeps its original cash/budget effects. Loan movements stay loans.
  */
 export function isInternalWalletCorrection(entry: Pick<WalletEntry, "type" | "source" | "loanId">): boolean {
-  return !entry.loanId && (entry.type === "fix" || (entry.type === "adjustment" && entry.source.trim().toLowerCase() === "fix"));
+  return !entry.loanId && (entry.type === "fix" || entry.source.trim().toLowerCase() === "fix");
 }
 
 /** Every ledger entry in the budget, across all years, oldest first. */

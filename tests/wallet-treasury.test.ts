@@ -223,13 +223,23 @@ describe("money in and money out", () => {
       id: "internal-fix", year: 2026, month: 8, date: "2026-08-04", amount: -2,
       currency: "USD", source: "System correction", type: "fix", note: "internal", createdAt: "2026-08-04T00:00:00Z",
     });
+    snapshot.years["2026"].walletEntries.push(
+      { id: "personal-fix", year: 2026, month: 8, date: "2026-08-05", amount: -4, currency: "USD", source: "FIX", type: "personal", note: "legacy personal correction", createdAt: "2026-08-05T00:00:00Z" },
+      { id: "budget-fix", year: 2026, month: 8, date: "2026-08-06", amount: 12, currency: "USD", source: "Fix", type: "transfer-in", note: "legacy budget correction", createdAt: "2026-08-06T00:00:00Z" },
+    );
 
     const state = walletState(snapshot);
-    expect(state.walletBalance).toBe(3);
+    expect(state.walletBalance).toBe(-1);
+    expect(state.budgetRemaining).toBe(12);
     expect(state.moneyIn).toBe(10);
     expect(state.moneyOut).toBe(0);
     expect(state.movements.find((item) => item.id === "legacy-fix")?.kind).toBe("fix");
     expect(state.movements.find((item) => item.id === "internal-fix")?.kind).toBe("fix");
+    expect(state.movements.find((item) => item.id === "personal-fix")?.walletDelta).toBe(-4);
+    expect(state.movements.find((item) => item.id === "personal-fix")?.kind).toBe("fix");
+    expect(state.movements.find((item) => item.id === "budget-fix")?.walletDelta).toBe(0);
+    expect(state.movements.find((item) => item.id === "budget-fix")?.budgetDelta).toBe(12);
+    expect(state.movements.find((item) => item.id === "budget-fix")?.kind).toBe("fix");
     expect(walletHistoryCategory(state.movements.find((item) => item.id === "legacy-fix")!)).toBe("internal-correction");
     expect(walletHistoryCategory(state.movements.find((item) => item.id === "loan-fix")!)).toBe("loan");
   });

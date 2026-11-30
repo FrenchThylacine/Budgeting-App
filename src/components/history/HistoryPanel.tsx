@@ -14,7 +14,7 @@ import { useTranslation } from "../../i18n/useTranslation";
 import { resolveStoredText } from "../../domain/storedText";
 import { formatPeriodToken } from "../../domain/periods";
 
-type Tab = "periods" | "closures" | "approvals" | "wallet" | "audit";
+type Tab = "periods" | "closures" | "approvals" | "wallet" | "fixes" | "audit";
 
 /** Keys, not words: this table is module-level and has no translator. */
 const AUDIT_FILTERS: { value: AuditType | "all" | "historical"; labelKey: string }[] = [
@@ -35,7 +35,7 @@ export const HistoryPanel: React.FC = () => {
   const pruneWalletHistoryArchive = useBudgetStore((s) => s.pruneWalletHistoryArchive);
   const calculation = useMemo(() => calculateYear(snapshot), [snapshot]);
   const setMonthlyNote = useBudgetStore((s) => s.setMonthlyNote);
-  const [tab, setTab] = useState<Tab>("periods");
+  const [tab, setTab] = useState<Tab>("fixes");
   const [auditFilter, setAuditFilter] = useState<AuditType | "all" | "historical">("all");
   /** Which month's note is being edited, and the text as it is being typed. */
   const [noteMonth, setNoteMonth] = useState<number | null>(null);
@@ -77,7 +77,10 @@ export const HistoryPanel: React.FC = () => {
 
   const selectedMonthKey = `${snapshot.settings.selectedYear}-${String(snapshot.settings.selectedMonth).padStart(2, "0")}`;
   const allWalletMovements = useMemo(() => walletState(snapshot).movements, [snapshot]);
-  const internalCorrections = useMemo(() => allWalletMovements.filter((movement) => movement.kind === "fix"), [allWalletMovements]);
+  const internalCorrections = useMemo(() => allWalletMovements.filter((movement) =>
+    movement.kind === "fix"
+    && (!snapshot.settings.walletHistoryHiddenBefore || movement.date >= snapshot.settings.walletHistoryHiddenBefore),
+  ), [allWalletMovements, snapshot.settings.walletHistoryHiddenBefore]);
   const olderWallet = useMemo(() => allWalletMovements.filter((movement) =>
     movement.date.slice(0, 7) !== selectedMonthKey
     && movement.kind !== "fix"
@@ -96,12 +99,12 @@ export const HistoryPanel: React.FC = () => {
   }, [olderWallet]);
 
   const tabs: { value: Tab; labelKey: string; count?: number }[] = [
+    { value: "fixes", labelKey: "wallet.fixes", count: internalCorrections.length },
     { value: "periods", labelKey: "history.periods" },
     { value: "closures", labelKey: "history.monthCloses", count: closedMonths.length },
     { value: "approvals", labelKey: "history.budgetApprovals", count: approvals.length },
     { value: "wallet", labelKey: "wallet.ledger", count: new Set([
       ...olderWallet.map((item) => item.id),
-      ...internalCorrections.map((item) => item.id),
       ...archiveBatches.flatMap((batch) => batch.entries.map((item) => item.id)),
     ]).size },
     { value: "audit", labelKey: "history.auditTrail", count: snapshot.auditLog.length },
@@ -116,7 +119,7 @@ export const HistoryPanel: React.FC = () => {
        dashboard. Collapsed by default: it is the least-read and longest thing
        on the tab, and the one most people never open. */
     <div style={{ display: "grid", gap: 20 }}>
-      <Section title={t("history.financialHistory")} collapsible defaultOpen={false}>
+      <Section title={t("history.financialHistory")} collapsible defaultOpen>
         <div className="text-caption" style={{ marginBottom: 12 }}>
           {t("history.closedPeriodsRetain")}
         </div>
@@ -362,17 +365,10 @@ export const HistoryPanel: React.FC = () => {
                       <span className="text-footnote">{t("wallet.historyExpires", { date: formatDate(batch.expiresAt, { month: "short", day: "numeric", year: "numeric" }) })}</span>
                     </summary>
                     <div className="item-list">
-                      {batch.entries.filter((item) => item.kind !== "fix").map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
+                      {batch.entries.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
                     </div>
                   </details>
                 ))}
-              </div>
-            </Section>
-          )}
-          {internalCorrections.length > 0 && (
-            <Section title={t("wallet.internalCorrections")} collapsible defaultOpen={false}>
-              <div className="item-list">
-                {internalCorrections.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
               </div>
             </Section>
           )}
@@ -393,10 +389,23 @@ export const HistoryPanel: React.FC = () => {
               </div>
             </Section>
           )}
-          {archiveBatches.length === 0 && olderWalletGroups.length === 0 && internalCorrections.length === 0 && (
+          {archiveBatches.length === 0 && olderWalletGroups.length === 0 && (
             <EmptyState title={t("wallet.historyEmpty")} description={t("history.changesRecordedHere")} />
           )}
         </div>
+      )}
+
+      {tab === "fixes" && (
+        <Section title={t("wallet.internalCorrections")}>
+          <p className="text-caption">{t("wallet.internalCorrectionsBody")}</p>
+          {internalCorrections.length === 0 ? (
+            <EmptyState title={t("wallet.historyEmpty")} description={t("wallet.internalCorrectionMarkerHint")} />
+          ) : (
+            <div className="item-list">
+              {internalCorrections.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
+            </div>
+          )}
+        </Section>
       )}
 
       {/* ── Audit trail ── */}

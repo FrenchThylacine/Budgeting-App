@@ -933,7 +933,7 @@ const MovementSheet: React.FC<{
               ))}
             </select>
           </Field>
-          <Field label={t("common.total")} span>
+          <Field label={t("wallet.source")} span hint={editing ? t("wallet.internalCorrectionMarkerHint") : undefined}>
             <input
               className="input"
               required

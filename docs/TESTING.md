@@ -27,10 +27,13 @@ Run this checklist before every release.
 `tests/wallet-reset.test.ts` covers reset archiving, confirmed-fix archive data,
 month-scoped Wallet movements, source-record retention, and reset accounting.
 `tests/wallet-treasury.test.ts` covers exclusive Wallet category mapping,
-legacy internal correction classification, money-in/out totals, cent-exact
+legacy `Fix` classification across adjustment, personal and budget-transfer
+types, preserved cash/budget effects, money-in/out totals, cent-exact
 positive/negative carry chains, historical edits and reset closes. For a
 rendered check, run the app and verify each movement appears in one Wallet
-group; then inspect Settings → History → Wallet history and Internal corrections.
+group; then inspect Settings → Financial history → Wallet history and Fixes.
+The Fixes tab opens by default and should include entries marked with Source
+`Fix` while those entries stay out of regular Wallet groups.
 
 ## Last recorded automated run — 2026-08-22
 
