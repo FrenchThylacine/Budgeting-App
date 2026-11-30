@@ -10,6 +10,7 @@ import {
   monthlyBudgetPlan,
   walletState,
   walletMovementsForMonth,
+  walletHistoryCategory,
   type BudgetPeriod,
   type WalletMovement,
 } from "../../domain/wallet";
@@ -61,6 +62,7 @@ const TYPE_LABEL: Record<WalletEntryType | "spending", string> = {
   rollover: "wallet.typeRollover",
   adjustment: "wallet.typeAdjustment",
   "budget-carry": "wallet.typeCarryAdjustment",
+  fix: "wallet.internalCorrection",
   transfer: "wallet.typeTransfer",
   "transfer-in": "wallet.typeTransferIn",
   spending: "wallet.spendingMovement",
@@ -73,6 +75,7 @@ const TYPE_TONE: Record<WalletEntryType | "spending", "neutral" | "info" | "succ
   rollover: "info",
   adjustment: "neutral",
   "budget-carry": "info",
+  fix: "neutral",
   transfer: "info",
   "transfer-in": "info",
   spending: "warning",
@@ -178,11 +181,16 @@ export const WalletPanel: React.FC = () => {
     [wallet.movements, snapshot.settings.selectedYear, snapshot.settings.selectedMonth, snapshot.settings.walletHistoryHiddenBefore],
   );
   const movementGroups = useMemo(() => [
-    { key: "spending", label: t("nav.spending"), tone: "warning" as const, items: currentMovements.filter((item) => item.kind === "spending") },
-    { key: "general", label: t("wallet.ledger"), tone: "info" as const, items: currentMovements.filter((item) => item.kind !== "spending" && !item.loanId && !["personal", "adjustment", "opening", "rollover"].includes(item.kind)) },
-    { key: "loans", label: t("wallet.loans"), tone: "success" as const, items: currentMovements.filter((item) => Boolean(item.loanId)) },
-    { key: "adjustments", label: t("wallet.typeAdjustment"), tone: "neutral" as const, items: currentMovements.filter((item) => !item.loanId && ["personal", "adjustment", "opening", "rollover", "budget-carry"].includes(item.kind)) },
-  ].filter((group) => group.items.length > 0), [currentMovements, t]);
+    { key: "spending", category: "spending", label: t("nav.spending"), tone: "warning" as const },
+    { key: "allocations", category: "allocation", label: t("wallet.budgetAllocations"), tone: "success" as const },
+    { key: "movements", category: "movement", label: t("wallet.moneyMovements"), tone: "info" as const },
+    { key: "loans", category: "loan", label: t("wallet.loans"), tone: "success" as const },
+    { key: "budget-changes", category: "budget-change", label: t("wallet.budgetChanges"), tone: "info" as const },
+    { key: "adjustments", category: "adjustment", label: t("wallet.typeAdjustment"), tone: "neutral" as const },
+  ].map((group) => ({
+    ...group,
+    items: currentMovements.filter((item) => walletHistoryCategory(item) === group.category),
+  })).filter((group) => group.items.length > 0), [currentMovements, t]);
 
   return (
     <div className="page-enter wallet-page" style={{ display: "grid", gap: 20 }}>
@@ -367,7 +375,7 @@ export const WalletPanel: React.FC = () => {
       )}
 
       <Section title={t("wallet.ledger")} collapsible defaultOpen>
-        {currentMovements.length === 0 ? (
+        {movementGroups.length === 0 ? (
           <EmptyState title={t("wallet.emptyMonthHistory")} description={t("wallet.emptyMonthHistoryBody")} />
         ) : (
           <div style={{ display: "grid", gap: 18 }}>

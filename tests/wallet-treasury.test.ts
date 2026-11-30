@@ -22,6 +22,7 @@ import {
   leftoverBudget,
   monthlyBudgetPlan,
   roundUpToHundred,
+  walletHistoryCategory,
   walletState,
 } from "../src/domain/wallet";
 import { calculateSuggestedMonthlyBudget, calculateYear } from "../src/domain/calculations";
@@ -207,6 +208,59 @@ describe("money in and money out", () => {
     expect(state.budgetRemaining).toBe(0);
     expect(state.personalBalance).toBeCloseTo(250, 6);
   });
+
+  it("classifies legacy Fix rows internally while preserving their balance effect", () => {
+    const snapshot = budget();
+    snapshot.years["2026"].walletEntries.push({
+      id: "legacy-fix", year: 2026, month: 8, date: "2026-08-02", amount: -5,
+      currency: "USD", source: " Fix ", type: "adjustment", note: "historical correction", createdAt: "2026-08-02T00:00:00Z",
+    });
+    snapshot.years["2026"].walletEntries.push({
+      id: "loan-fix", year: 2026, month: 8, date: "2026-08-03", amount: 10,
+      currency: "USD", source: "Fix", type: "adjustment", loanId: "loan-1", note: "loan", createdAt: "2026-08-03T00:00:00Z",
+    });
+    snapshot.years["2026"].walletEntries.push({
+      id: "internal-fix", year: 2026, month: 8, date: "2026-08-04", amount: -2,
+      currency: "USD", source: "System correction", type: "fix", note: "internal", createdAt: "2026-08-04T00:00:00Z",
+    });
+
+    const state = walletState(snapshot);
+    expect(state.walletBalance).toBe(3);
+    expect(state.moneyIn).toBe(10);
+    expect(state.moneyOut).toBe(0);
+    expect(state.movements.find((item) => item.id === "legacy-fix")?.kind).toBe("fix");
+    expect(state.movements.find((item) => item.id === "internal-fix")?.kind).toBe("fix");
+    expect(walletHistoryCategory(state.movements.find((item) => item.id === "legacy-fix")!)).toBe("internal-correction");
+    expect(walletHistoryCategory(state.movements.find((item) => item.id === "loan-fix")!)).toBe("loan");
+  });
+
+  it("assigns allocations, deposits, spending, loans and budget corrections to separate groups", () => {
+    const snapshot = budget();
+    allocation(snapshot, 100, "2026-08-01");
+    personalMoney(snapshot, 20, "2026-08-02");
+    spend(snapshot, 5, "2026-08-03");
+    snapshot.years["2026"].walletEntries.push(
+      { id: "budget-shift", year: 2026, month: 8, date: "2026-08-04", amount: 3, currency: "USD", source: "Transfer", type: "transfer", note: "", createdAt: "2026-08-04T00:00:00Z" },
+      { id: "personal-budget-shift", year: 2026, month: 8, date: "2026-08-04", amount: 2, currency: "USD", source: "Personal to budget", type: "transfer-in", note: "", createdAt: "2026-08-04T00:00:02Z" },
+      { id: "carry-fix", year: 2026, month: 8, date: "2026-08-04", amount: 0.05, currency: "USD", source: "Carry adjustment", type: "budget-carry", note: "", createdAt: "2026-08-04T00:00:01Z" },
+      { id: "ordinary-adjustment", year: 2026, month: 8, date: "2026-08-05", amount: 2, currency: "USD", source: "Cash correction", type: "adjustment", note: "", createdAt: "2026-08-05T00:00:00Z" },
+      { id: "linked-loan", year: 2026, month: 8, date: "2026-08-06", amount: 4, currency: "USD", source: "Loan", type: "adjustment", loanId: "loan-1", note: "", createdAt: "2026-08-06T00:00:00Z" },
+    );
+
+    const movements = walletState(snapshot).movements;
+    const categories = Object.fromEntries(movements.map((item) => [item.id, walletHistoryCategory(item)]));
+    const spendingId = movements.find((item) => item.kind === "spending")!.id;
+    expect(categories).toMatchObject({
+      "alloc-2026-08-01-100": "allocation",
+      "personal-2026-08-02-20": "movement",
+      [spendingId]: "spending",
+      "budget-shift": "budget-change",
+      "personal-budget-shift": "budget-change",
+      "carry-fix": "budget-change",
+      "ordinary-adjustment": "adjustment",
+      "linked-loan": "loan",
+    });
+  });
 });
 
 describe("the specification's worked example: $600 allocated, $100 + $50 + $75 spent", () => {
@@ -350,6 +404,29 @@ describe("crossing a month boundary", () => {
     expect(september.carriedIn).toBeCloseTo(175, 6);
     expect(september.allocated).toBeCloseTo(600, 6);
     expect(september.remaining).toBeCloseTo(775, 6);
+  });
+
+  it("carries exact minor units through small positive and negative balances", () => {
+    const snapshot = budget();
+    allocation(snapshot, 0.1, "2026-01-01");
+    spend(snapshot, 0.05, "2026-01-10");
+    allocation(snapshot, 0.01, "2026-02-01");
+    spend(snapshot, 0.01, "2026-02-10");
+    allocation(snapshot, 0.05, "2026-03-01");
+    spend(snapshot, 0.1, "2026-03-10");
+    allocation(snapshot, 0.05, "2026-04-01");
+    spend(snapshot, 0.1, "2026-04-10");
+    allocation(snapshot, 0.1, "2026-05-01");
+    spend(snapshot, 0.05, "2026-05-10");
+
+    const periods = budgetPeriods(snapshot);
+    expect(periods.find((period) => period.month === 2)?.carriedIn).toBe(0.05);
+    expect(periods.find((period) => period.month === 3)?.carriedIn).toBe(0.05);
+    expect(periods.find((period) => period.month === 3)?.remaining).toBe(0);
+    expect(periods.find((period) => period.month === 4)?.carriedIn).toBe(0);
+    expect(periods.find((period) => period.month === 4)?.remaining).toBe(-0.05);
+    expect(periods.find((period) => period.month === 5)?.carriedIn).toBe(-0.05);
+    expect(periods.find((period) => period.month === 5)?.remaining).toBe(0);
   });
 
   it("applies a reset recorded in an otherwise empty month", () => {

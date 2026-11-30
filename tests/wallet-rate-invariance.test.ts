@@ -476,16 +476,17 @@ describe("the store cannot write a display currency onto money", () => {
      * something else before storing it would be the round trip §2.2 forbids.
      * Every other write takes its currency from the money it is about.
      *
-     * An allowlist with the reason in it, which is the same shape this
-     * repository already uses for the English-string scanner: the rule is
-     * enforced, and the one deliberate exception has to be argued for in
-     * writing before it can pass.
+     * An allowlist with the reasons in it. The month editor records normalized
+     * allocations and carry corrections in the base currency; the month-close
+     * rollover records the display-currency figure the user confirmed.
      */
     const stamped = [...source.matchAll(/currency: [a-zA-Z]+\.settings\.baseCurrency/g)];
-    expect(stamped).toHaveLength(1);
-    // And it is the rollover, not something that has quietly moved in beside
-    // it: the allowed site is named, not merely counted.
-    const around = source.slice(Math.max(0, (stamped[0].index ?? 0) - 260), (stamped[0].index ?? 0) + 260);
-    expect(around).toContain("wallet-rollover");
+    expect(stamped).toHaveLength(3);
+    const contexts = stamped.map((match) =>
+      source.slice(Math.max(0, (match.index ?? 0) - 260), (match.index ?? 0) + 260),
+    );
+    expect(contexts.some((context) => context.includes("type: ALLOCATION_TYPE"))).toBe(true);
+    expect(contexts.some((context) => context.includes("type: CARRY_IN_ADJUSTMENT_TYPE"))).toBe(true);
+    expect(contexts.some((context) => context.includes("wallet-rollover"))).toBe(true);
   });
 });

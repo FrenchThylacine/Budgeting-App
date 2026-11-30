@@ -46,6 +46,8 @@ Migrations 011, 012 and 013 were additionally run against a database that **alre
 
 The snapshot save flow performs targeted `ON CONFLICT (id) DO UPDATE SET ...` upserts for all top-level and nested child records (`activities`, `spending_entries`, `wishlist_items`, `wallet_entries`, `closed_months`, `categories`, `seasonal_presets`, `scenario_presets`). Only records removed from memory are deleted using targeted `NOT IN` queries. Whole-table deletions for year records have been eliminated.
 
+Wallet categories use the existing text `wallet_entries.type` field. The internal `fix` type needs no enum or schema migration. Existing non-loan adjustments with the exact `Fix` source are safely classified as internal corrections by the shared domain selector; their records remain intact, with the same cash effect. Carry-over is calculated in integer minor units after per-month aggregation and stored through the existing wallet entries; no new database field is introduced.
+
 Wallet history display cutoffs and temporary seven-day archive copies are stored as optional fields inside `snapshots.settings` JSON. They do not alter `wallet_entries` or the PostgreSQL schema. The archive is a display record only; its expiry never deletes the source transactions used by wallet calculations or analytics.
 
 ### Defects found and fixed during live verification

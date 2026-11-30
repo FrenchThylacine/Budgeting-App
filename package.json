@@ -1,6 +1,6 @@
 {
   "name": "premium-budget-app",
-  "version": "5.6.0",
+  "version": "5.6.1",
   "private": true,
   "type": "module",
   "scripts": {

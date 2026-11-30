@@ -1336,7 +1336,7 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
       }
       if (allocationId || allocated > 0) {
         const first = primaryAllocation;
-        const updated = movement(year, month, {
+        const entry = movement(year, month, {
           amount: first ? allocated - otherAllocated : allocated,
           currency: draft.settings.baseCurrency,
         }, {
@@ -1347,8 +1347,8 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
           date,
           settings: draft.settings,
         });
-        if (first) updated.createdAt = first.createdAt;
-        ensureYearRecord(draft, year).walletEntries.push(updated);
+        if (first) entry.createdAt = first.createdAt;
+        ensureYearRecord(draft, year).walletEntries.push(entry);
       }
       if (Math.abs(correction) >= 0.005) {
         ensureYearRecord(draft, year).walletEntries.push(movement(year, month, {

@@ -9,6 +9,7 @@ with one small fix gets a patch rather than a new minor.
 
 | Version | What it was |
 | --- | --- |
+| **5.6.1** | Separates Wallet operation categories, classifies hidden internal corrections, and prevents minor-unit carry drift |
 | **5.6.0** | Keeps Wallet focused on the selected month and moves older entries into collapsible, color-coded Settings history with seven-day reset/fix archives |
 | **5.5.0** | Lets Wallet record missing historical allocations and correct monthly carry-in without changing cash |
 | **5.4.7** | Binds every monthly status to its calendar allocation and separates actual from projected chart lines |
@@ -33,6 +34,22 @@ with one small fix gets a patch rather than a new minor.
 | **2.0.0**–**2.1.0** | Accounts, Excel import, dedicated editors, scenarios, swipe, the first identity |
 | **1.0.0**–**1.1.0** | The first working budget: activities, spending, wishlist, reports |
 | **0.1.0**–**0.2.0** | Before it was an application |
+
+## 5.6.1 — 2026-11-30 — Wallet categories and carry precision
+
+- Wallet History puts spending, budget allocations, wallet deposits/withdrawals,
+  loans, budget-only changes and ordinary adjustments in exclusive categories.
+  Budget-carry entries no longer appear twice.
+- A manual adjustment whose exact legacy source is `Fix` is classified as an
+  internal correction. It remains in the ledger and affects cash, but is omitted
+  from ordinary movement totals and Wallet categories. Settings → History keeps
+  a dedicated, collapsible internal-corrections view. Loan-linked entries are
+  never classified as corrections by that legacy rule.
+- Monthly budget periods sum converted amounts once per month, then perform the
+  carry chain in integer minor units using the base currency's decimal count.
+  Historical edits and reset closes still recalculate from the ledger.
+- No schema migration is needed: wallet entry types are text, and the legacy
+  `Fix` shape is classified by the shared Wallet selector.
 
 ## 5.6.0 — 2026-11-26 — Wallet history cleanup
 

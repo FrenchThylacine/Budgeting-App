@@ -41,6 +41,7 @@
  * under a continuous ledger, that would have counted the balance twice.
  */
 import { normalizeAmount } from "./currency";
+import { currencyDecimals } from "./currencies";
 import { activityMonthCost } from "./activityBudget";
 import { monthName } from "./dates";
 import { activityFundingKind, isPersonallyFunded } from "./funding";
@@ -94,6 +95,7 @@ export function walletEffect(entry: Pick<WalletEntry, "type" | "amount">): numbe
   // an inflow or an outflow would make the total cash jump for a move that
   // did not involve any money leaving or arriving.
   if (entry.type === TRANSFER_TYPE || entry.type === "transfer-in" || entry.type === CARRY_IN_ADJUSTMENT_TYPE) return 0;
+  if (entry.type === "fix") return entry.amount;
   return entry.amount;
 }
 
@@ -104,6 +106,7 @@ export function budgetEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanB
   if (entry.type === TRANSFER_TYPE) return -entry.amount;
   if (entry.type === "transfer-in") return entry.amount;
   if (entry.type === CARRY_IN_ADJUSTMENT_TYPE) return entry.amount;
+  if (entry.type === "fix") return 0;
   return 0;
 }
 
@@ -119,6 +122,15 @@ export function walletEntryDate(entry: Pick<WalletEntry, "date" | "year" | "mont
   if (entry.date && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) return entry.date;
   const month = String(Math.min(Math.max(entry.month || 1, 1), 12)).padStart(2, "0");
   return `${entry.year}-${month}-01`;
+}
+
+/**
+ * Old manual corrections were saved as adjustments with the exact source
+ * label "Fix". Classify only that unambiguous legacy shape; loan movements
+ * and other user adjustments remain in their ordinary categories.
+ */
+export function isInternalWalletCorrection(entry: Pick<WalletEntry, "type" | "source" | "loanId">): boolean {
+  return !entry.loanId && (entry.type === "fix" || (entry.type === "adjustment" && entry.source.trim().toLowerCase() === "fix"));
 }
 
 /** Every ledger entry in the budget, across all years, oldest first. */
@@ -178,6 +190,19 @@ export interface WalletMovement {
   spendingId?: string;
   loanId?: string;
   loanMovement?: "principal" | "repayment";
+}
+
+export type WalletHistoryCategory = "spending" | "allocation" | "movement" | "loan" | "budget-change" | "adjustment" | "internal-correction";
+
+/** Assign each ledger row to one exclusive display category. */
+export function walletHistoryCategory(movement: WalletMovement): WalletHistoryCategory {
+  if (movement.kind === "spending") return "spending";
+  if (movement.loanId) return "loan";
+  if (movement.kind === "fix") return "internal-correction";
+  if (movement.kind === "budget") return "allocation";
+  if (["personal", "opening", "rollover"].includes(movement.kind)) return "movement";
+  if (["transfer", "transfer-in", "budget-carry"].includes(movement.kind)) return "budget-change";
+  return "adjustment";
 }
 
 /** The Wallet tab shows one month; older movements live in Settings history. */
@@ -389,8 +414,11 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
     budgetRemaining += budgetDelta;
     if (entry.type === ALLOCATION_TYPE) allocatedTotal += base(entry.amount, entry.currency, entry);
     if (entry.type === TRANSFER_TYPE) transferredToPersonal += base(entry.amount, entry.currency, entry);
-    if (walletDelta > 0) moneyIn += walletDelta;
-    if (walletDelta < 0) moneyOut += -walletDelta;
+    const internalCorrection = isInternalWalletCorrection(entry);
+    if (!internalCorrection) {
+      if (walletDelta > 0) moneyIn += walletDelta;
+      if (walletDelta < 0) moneyOut += -walletDelta;
+    }
 
     movements.push({
       id: entry.id,
@@ -403,7 +431,7 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
       amountBase: Math.abs(base(entry.amount, entry.currency)),
       amountNative: Math.abs(entry.amount),
       currency: entry.currency,
-      kind: entry.type,
+      kind: internalCorrection ? "fix" : entry.type,
       walletDelta,
       budgetDelta,
       loanId: entry.loanId,
@@ -521,6 +549,12 @@ export function budgetRemainingPercent(period: Pick<BudgetPeriod, "carriedIn" | 
 export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
   const epoch = ledgerEpoch(snapshot);
   const base = (amount: number, currency: CurrencyCode) => normalizeAmount(amount, currency, snapshot.settings);
+  // Aggregate raw converted amounts per component, then carry integer minor
+  // units between months. This prevents binary float residue from compounding
+  // through an otherwise exact monthly chain.
+  const minorUnit = 10 ** currencyDecimals(snapshot.settings.baseCurrency);
+  const toMinor = (amount: number) => Math.round(amount * minorUnit);
+  const fromMinor = (amount: number) => amount / minorUnit;
 
   const buckets = new Map<string, { year: number; month: number; tracked: boolean; allocated: number; spent: number; transferred: number; carryAdjustment: number; allocationEntryId?: string; allocationNote?: string }>();
   const bucket = (date: string) => {
@@ -598,28 +632,33 @@ export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
         carriedInBeforeAdjustment: 0,
         carryAdjustment: 0,
         allocated: 0,
-        spent: value.spent,
+        spent: fromMinor(toMinor(value.spent)),
         transferred: 0,
         remaining: 0,
       };
-      const carriedInBeforeAdjustment = running;
-      const carriedIn = carriedInBeforeAdjustment + value.carryAdjustment;
+      const carriedInBeforeAdjustmentMinor = running;
+      const carryAdjustmentMinor = toMinor(value.carryAdjustment);
+      const carriedInMinor = carriedInBeforeAdjustmentMinor + carryAdjustmentMinor;
       const close = closes.get(`${value.year}-${value.month}`);
-      const calculatedRemaining = carriedIn + value.allocated - value.spent - value.transferred;
-      const remaining = close?.status === "closed-without-rollover" ? 0 : calculatedRemaining;
-      running = close?.status === "closed-without-rollover" ? 0 : remaining;
+      const allocatedMinor = toMinor(value.allocated);
+      const spentMinor = toMinor(value.spent);
+      const transferredMinor = toMinor(value.transferred);
+      const remainingMinor = close?.status === "closed-without-rollover"
+        ? 0
+        : carriedInMinor + allocatedMinor - spentMinor - transferredMinor;
+      running = remainingMinor;
       return {
         year: value.year,
         month: value.month,
         label: `${monthName(value.month)} ${value.year}`,
         tracked: true,
-        carriedIn,
-        carriedInBeforeAdjustment,
-        carryAdjustment: value.carryAdjustment,
-        allocated: value.allocated,
-        spent: value.spent,
-        transferred: value.transferred,
-        remaining,
+        carriedIn: fromMinor(carriedInMinor),
+        carriedInBeforeAdjustment: fromMinor(carriedInBeforeAdjustmentMinor),
+        carryAdjustment: fromMinor(carryAdjustmentMinor),
+        allocated: fromMinor(allocatedMinor),
+        spent: fromMinor(spentMinor),
+        transferred: fromMinor(transferredMinor),
+        remaining: fromMinor(remainingMinor),
         allocationEntryId: value.allocationEntryId,
         allocationNote: value.allocationNote,
       };
