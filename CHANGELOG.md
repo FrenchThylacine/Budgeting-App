@@ -9,6 +9,7 @@ with one small fix gets a patch rather than a new minor.
 
 | Version | What it was |
 | --- | --- |
+| **5.6.2** | Keeps historical Wallet budget and carry figures stable across exchange-rate refreshes |
 | **5.6.1** | Separates Wallet operation categories, classifies hidden internal corrections, and prevents minor-unit carry drift |
 | **5.6.0** | Keeps Wallet focused on the selected month and moves older entries into collapsible, color-coded Settings history with seven-day reset/fix archives |
 | **5.5.0** | Lets Wallet record missing historical allocations and correct monthly carry-in without changing cash |
@@ -34,6 +35,18 @@ with one small fix gets a patch rather than a new minor.
 | **2.0.0**–**2.1.0** | Accounts, Excel import, dedicated editors, scenarios, swipe, the first identity |
 | **1.0.0**–**1.1.0** | The first working budget: activities, spending, wishlist, reports |
 | **0.1.0**–**0.2.0** | Before it was an application |
+
+## 5.6.2 — 2026-12-03 — Freeze historical budget conversions
+
+- Wallet's month-by-month budget history uses each allocation, spending,
+  transfer and carry correction's recorded wallet-currency conversion instead
+  of revaluing it with today's exchange rates. Carry chains are accumulated in
+  that same currency's minor units. Changing base/display currency does not
+  reprice this table; editing a historical allocation explicitly converts the
+  edited amount once when it is saved.
+- No migration is needed: the ledger and spending records already retain their
+  wallet amount and currency. Records without those legacy conversion fields
+  continue to use the available exchange-rate fallback.
 
 ## 5.6.1 — 2026-11-30 — Wallet categories and carry precision
 

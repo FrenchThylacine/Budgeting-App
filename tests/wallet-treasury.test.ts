@@ -439,6 +439,40 @@ describe("crossing a month boundary", () => {
     expect(periods.find((period) => period.month === 5)?.remaining).toBe(0);
   });
 
+  it("keeps past month totals at their recorded wallet conversion when rates refresh", () => {
+    const snapshot = budget();
+    snapshot.settings.walletCurrency = "USD";
+    snapshot.settings.exchangeRates.eurUsd = 1.2;
+    snapshot.years["2026"].walletEntries.push(
+      {
+        id: "frozen-allocation", year: 2026, month: 1, date: "2026-01-01", amount: 100,
+        currency: "EUR", walletAmount: 120, walletCurrency: "USD", walletRate: 1.2,
+        source: "Monthly budget", type: "budget", note: "", createdAt: "2026-01-01T09:00:00Z",
+      },
+      {
+        id: "frozen-carry-adjustment", year: 2026, month: 2, date: "2026-02-01", amount: -5,
+        currency: "EUR", walletAmount: -6, walletCurrency: "USD", walletRate: 1.2,
+        source: "Carry adjustment", type: "budget-carry", note: "", createdAt: "2026-02-01T09:00:00Z",
+      },
+    );
+    spend(snapshot, 50, "2026-01-10");
+    const spending = snapshot.years["2026"].spendingEntries[0];
+    spending.currency = "EUR";
+    spending.walletAmount = 60;
+    spending.walletCurrency = "USD";
+    spending.walletRate = 1.2;
+
+    const before = budgetPeriods(snapshot, "USD");
+    expect(before.find((period) => period.month === 1)).toMatchObject({ allocated: 120, spent: 60, remaining: 60 });
+    expect(before.find((period) => period.month === 2)?.carriedIn).toBe(54);
+
+    snapshot.settings.exchangeRates.eurUsd = 1.8;
+    snapshot.settings.baseCurrency = "EUR";
+    const after = budgetPeriods(snapshot, "USD");
+    expect(after.map(({ year, month, allocated, spent, carriedIn, remaining }) => ({ year, month, allocated, spent, carriedIn, remaining })))
+      .toEqual(before.map(({ year, month, allocated, spent, carriedIn, remaining }) => ({ year, month, allocated, spent, carriedIn, remaining })));
+  });
+
   it("applies a reset recorded in an otherwise empty month", () => {
     const snapshot = budget();
     allocation(snapshot, 600, "2026-08-01");
@@ -517,6 +551,22 @@ describe("crossing a month boundary", () => {
 
     useBudgetStore.getState().updateBudgetPeriod(2026, 9, 600, -50);
     expect(budgetPeriods(useBudgetStore.getState().snapshot).find((period) => period.month === 9)?.carriedIn).toBe(-50);
+  });
+
+  it("saves Wallet budget edits entered in the Wallet currency once into the base ledger", () => {
+    const snapshot = budget();
+    snapshot.settings.walletCurrency = "EUR";
+    snapshot.settings.exchangeRates.eurUsd = 1.2;
+    allocation(snapshot, 600, "2026-08-01");
+    snapshot.settings.selectedMonth = 8;
+    useBudgetStore.setState({ snapshot, hydrated: true, historicalEditUnlocked: true, undoStack: [], redoStack: [] });
+
+    useBudgetStore.getState().updateBudgetPeriod(2026, 8, 500, 25, undefined, "EUR");
+    const updated = useBudgetStore.getState().snapshot;
+    const walletPeriod = budgetPeriods(updated, "EUR").find((period) => period.month === 8)!;
+    const basePeriod = budgetPeriods(updated, "USD").find((period) => period.month === 8)!;
+    expect(walletPeriod).toMatchObject({ allocated: 500, carriedIn: 25, remaining: 525, currency: "EUR" });
+    expect(basePeriod).toMatchObject({ allocated: 600, carriedIn: 30, remaining: 630, currency: "USD" });
   });
 
   it("resets a negative carried balance too", () => {

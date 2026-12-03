@@ -49,6 +49,7 @@ import { storedText } from "./storedText";
 import type {
   BudgetSnapshot,
   CurrencyCode,
+  Settings,
   SpendingEntry,
   WalletEntry,
   WalletEntryType,
@@ -246,6 +247,22 @@ export interface WalletState {
   epoch: string | null;
 }
 
+/** Use the recorded conversion when showing old money in its captured currency. */
+export function historicalAmountInCurrency(
+  amount: number,
+  currency: CurrencyCode,
+  historical: { amount?: number; walletAmount?: number; walletCurrency?: CurrencyCode } | undefined,
+  targetCurrency: CurrencyCode,
+  settings: Settings,
+): number {
+  if (amount !== 0 && historical?.amount && historical.walletCurrency === targetCurrency && historical.walletAmount != null) {
+    const converted = historical.walletAmount * (amount / historical.amount);
+    return settings.walletRoundUp ? Math.ceil(converted) : converted;
+  }
+  const converted = normalizeAmount(amount, currency, { ...settings, baseCurrency: targetCurrency });
+  return settings.walletRoundUp ? Math.ceil(converted) : converted;
+}
+
 
 /**
  * What the wallet is actually made of, currency by currency
@@ -392,11 +409,7 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
 
   const walletCurrency = snapshot.settings.walletCurrency ?? snapshot.settings.baseCurrency;
   const base = (amount: number, currency: CurrencyCode, historical?: { amount?: number; walletAmount?: number; walletCurrency?: CurrencyCode }) =>
-    amount !== 0 && historical?.amount && historical.walletCurrency === walletCurrency && historical.walletAmount != null
-      ? (snapshot.settings.walletRoundUp ? Math.ceil(historical.walletAmount * (amount / historical.amount)) : historical.walletAmount * (amount / historical.amount))
-      : (snapshot.settings.walletRoundUp
-          ? Math.ceil(normalizeAmount(amount, currency, { ...snapshot.settings, baseCurrency: walletCurrency }))
-          : normalizeAmount(amount, currency, { ...snapshot.settings, baseCurrency: walletCurrency }));
+    historicalAmountInCurrency(amount, currency, historical, walletCurrency, snapshot.settings);
 
   const movements: WalletMovement[] = [];
 
@@ -508,6 +521,8 @@ export interface BudgetPeriod {
   year: number;
   month: number;
   label: string;
+  /** Currency used by all returned amounts. */
+  currency: CurrencyCode;
   /** False only for spending dates before the wallet's first ledger entry. */
   tracked: boolean;
   /** Budget money still available when the month began. */
@@ -546,13 +561,20 @@ export function budgetRemainingPercent(period: Pick<BudgetPeriod, "carriedIn" | 
  * money. Months with nothing in them are omitted rather than padded with
  * zeroes — a table of empty months is not history.
  */
-export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
+export function budgetPeriods(
+  snapshot: BudgetSnapshot,
+  targetCurrency: CurrencyCode = snapshot.settings.baseCurrency,
+): BudgetPeriod[] {
   const epoch = ledgerEpoch(snapshot);
-  const base = (amount: number, currency: CurrencyCode) => normalizeAmount(amount, currency, snapshot.settings);
+  const base = (
+    amount: number,
+    currency: CurrencyCode,
+    historical?: { amount?: number; walletAmount?: number; walletCurrency?: CurrencyCode },
+  ) => historicalAmountInCurrency(amount, currency, historical, targetCurrency, snapshot.settings);
   // Aggregate raw converted amounts per component, then carry integer minor
   // units between months. This prevents binary float residue from compounding
   // through an otherwise exact monthly chain.
-  const minorUnit = 10 ** currencyDecimals(snapshot.settings.baseCurrency);
+  const minorUnit = 10 ** currencyDecimals(targetCurrency);
   const toMinor = (amount: number) => Math.round(amount * minorUnit);
   const fromMinor = (amount: number) => amount / minorUnit;
 
@@ -573,18 +595,18 @@ export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
     if (entry.type !== ALLOCATION_TYPE && entry.type !== TRANSFER_TYPE && entry.type !== CARRY_IN_ADJUSTMENT_TYPE) continue;
     const target = bucket(walletEntryDate(entry));
     if (entry.type === ALLOCATION_TYPE) {
-      target.allocated += base(entry.amount, entry.currency);
+      target.allocated += base(entry.amount, entry.currency, entry);
       if (!target.allocationEntryId) {
         target.allocationEntryId = entry.id;
         target.allocationNote = entry.note;
       }
     }
-    else if (entry.type === TRANSFER_TYPE) target.transferred += base(entry.amount, entry.currency);
-    else target.carryAdjustment += base(entry.amount, entry.currency);
+    else if (entry.type === TRANSFER_TYPE) target.transferred += base(entry.amount, entry.currency, entry);
+    else target.carryAdjustment += base(entry.amount, entry.currency, entry);
   }
 
   for (const entry of walletSpending(snapshot, epoch)) {
-    bucket(entry.date).spent += base(entry.amount, entry.currency);
+    bucket(entry.date).spent += base(entry.amount, entry.currency, entry);
   }
 
   // Show spending from before the wallet ledger began as editable, untracked
@@ -596,7 +618,7 @@ export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
     const month = Number(entry.date.slice(5, 7));
     const key = `${year}-${String(month).padStart(2, "0")}`;
     const item = untrackedSpend.get(key) ?? { year, month, spent: 0 };
-    item.spent += base(entry.amount, entry.currency);
+    item.spent += base(entry.amount, entry.currency, entry);
     untrackedSpend.set(key, item);
   }
   for (const [key, item] of untrackedSpend) {
@@ -627,6 +649,7 @@ export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
         year: value.year,
         month: value.month,
         label: `${monthName(value.month)} ${value.year}`,
+        currency: targetCurrency,
         tracked: false,
         carriedIn: 0,
         carriedInBeforeAdjustment: 0,
@@ -651,6 +674,7 @@ export function budgetPeriods(snapshot: BudgetSnapshot): BudgetPeriod[] {
         year: value.year,
         month: value.month,
         label: `${monthName(value.month)} ${value.year}`,
+        currency: targetCurrency,
         tracked: true,
         carriedIn: fromMinor(carriedInMinor),
         carriedInBeforeAdjustment: fromMinor(carriedInBeforeAdjustmentMinor),

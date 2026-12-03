@@ -6,6 +6,7 @@ import {
   TRANSFER_TYPE,
   budgetComposition,
   budgetPeriods,
+  historicalAmountInCurrency,
   monthlyBudgetPlan,
   walletComposition,
   walletState,
@@ -183,7 +184,7 @@ interface BudgetStore {
     source?: string;
   }) => void;
   /** Edit a month's received allocation and carried-in claim as one ledger update. */
-  updateBudgetPeriod: (year: number, month: number, allocated: number, carriedIn: number, note?: string) => void;
+  updateBudgetPeriod: (year: number, month: number, allocated: number, carriedIn: number, note?: string, currency?: CurrencyCode) => void;
   /**
    * Move leftover budget money to the personal side.
    *
@@ -1308,13 +1309,16 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
     );
   },
 
-  updateBudgetPeriod: (year, month, allocated, carriedIn, note) => {
-    if (!get().isCurrentPeriodMutable() || !Number.isFinite(allocated) || allocated < 0
-      || !Number.isFinite(carriedIn) || month < 1 || month > 12) return;
+  updateBudgetPeriod: (year, month, allocated, carriedIn, note, currency) => {
     const snapshot = get().snapshot;
+    const inputCurrency = currency ?? snapshot.settings.baseCurrency;
+    const allocatedBase = normalizeAmount(allocated, inputCurrency, snapshot.settings);
+    const carriedInBase = normalizeAmount(carriedIn, inputCurrency, snapshot.settings);
+    if (!get().isCurrentPeriodMutable() || !Number.isFinite(allocatedBase) || allocated < 0
+      || !Number.isFinite(carriedInBase) || !Number.isFinite(carriedIn) || month < 1 || month > 12) return;
     const period = budgetPeriods(snapshot).find((item) => item.year === year && item.month === month);
-    if (period && Math.abs(allocated - period.allocated) < 0.005
-      && Math.abs(carriedIn - period.carriedIn) < 0.005
+    if (period && Math.abs(allocatedBase - period.allocated) < 0.005
+      && Math.abs(carriedInBase - period.carriedIn) < 0.005
       && (note ?? period.allocationNote ?? "") === (period.allocationNote ?? "")) return;
     const allocations = Object.values(snapshot.years).flatMap((record) => record.walletEntries)
       .filter((entry) => entry.type === ALLOCATION_TYPE && entry.year === year && entry.month === month);
@@ -1324,9 +1328,9 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
     const allocationId = primaryAllocation?.id;
     const carryId = carryEntries[0]?.id;
     const otherAllocated = allocations.filter((entry) => entry.id !== allocationId)
-      .reduce((sum, entry) => sum + normalizeAmount(entry.amount, entry.currency, snapshot.settings), 0);
+      .reduce((sum, entry) => sum + historicalAmountInCurrency(entry.amount, entry.currency, entry, snapshot.settings.baseCurrency, snapshot.settings), 0);
     const carryBeforeCorrection = period?.carriedInBeforeAdjustment ?? 0;
-    const correction = carriedIn - carryBeforeCorrection;
+    const correction = carriedInBase - carryBeforeCorrection;
     const date = `${year}-${String(month).padStart(2, "0")}-01`;
 
     commit(set, get, (draft) => {
@@ -1337,7 +1341,7 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
       if (allocationId || allocated > 0) {
         const first = primaryAllocation;
         const entry = movement(year, month, {
-          amount: first ? allocated - otherAllocated : allocated,
+          amount: first ? allocatedBase - otherAllocated : allocatedBase,
           currency: draft.settings.baseCurrency,
         }, {
           id: allocationId ?? id("wallet-allocation"),
@@ -1363,7 +1367,7 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
           settings: draft.settings,
         }));
       }
-    }, "wallet", storedText("audit.walletUpdated"), { year, month, allocated, carriedIn });
+      }, "wallet", storedText("audit.walletUpdated"), { year, month, allocated: allocatedBase, carriedIn: carriedInBase, currency: inputCurrency });
   },
 
   removeWalletEntry: (idValue) => {

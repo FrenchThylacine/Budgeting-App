@@ -100,9 +100,10 @@ export const WalletPanel: React.FC = () => {
   const deleteLoan = useBudgetStore((s) => s.deleteLoan);
   const repayLoan = useBudgetStore((s) => s.repayLoan);
   const mutable = useBudgetStore((s) => s.isCurrentPeriodMutable)();
+  const walletCurrency = snapshot.settings.walletCurrency ?? snapshot.settings.baseCurrency;
 
   const wallet = useMemo(() => walletState(snapshot), [snapshot]);
-  const periods = useMemo(() => budgetPeriods(snapshot), [snapshot]);
+  const periods = useMemo(() => budgetPeriods(snapshot, walletCurrency), [snapshot, walletCurrency]);
   const plan = useMemo(() => monthlyBudgetPlan(snapshot), [snapshot]);
   const leftover = useMemo(() => leftoverBudget(snapshot), [snapshot]);
 
@@ -166,13 +167,8 @@ export const WalletPanel: React.FC = () => {
   const askNow = hasLeftover && monthEnds && !deferred;
   const deferredMark = hasLeftover && monthEnds && deferred;
 
-  const walletCurrency = snapshot.settings.walletCurrency ?? snapshot.settings.baseCurrency;
   const money = (value: number | null | undefined) => formatMoney(value, walletCurrency, snapshot.settings.currencyDisplayMode);
-  const periodMoney = (value: number) => formatMoney(
-    normalizeAmount(value, snapshot.settings.baseCurrency, { ...snapshot.settings, baseCurrency: walletCurrency }),
-    walletCurrency,
-    snapshot.settings.currencyDisplayMode,
-  );
+  const periodMoney = (value: number) => formatMoney(value, walletCurrency, snapshot.settings.currencyDisplayMode);
   // Through `Intl`, not the English-only `monthName()`: "Prévu pour August"
   // is an English word in a French sentence.
   const localMonth = (month: number) => monthNames()[month - 1] ?? monthName(month);
@@ -451,7 +447,7 @@ export const WalletPanel: React.FC = () => {
         monthLabel={`${localMonth(editingAllocation.month)} ${editingAllocation.year}`}
         onClose={() => setEditingAllocation(null)}
         onSubmit={(input) => {
-          updateBudgetPeriod(editingAllocation.year, editingAllocation.month, input.amount, input.carriedIn, input.note);
+          updateBudgetPeriod(editingAllocation.year, editingAllocation.month, input.amount, input.carriedIn, input.note, input.currency);
           setEditingAllocation(null);
         }}
       />}
@@ -707,7 +703,7 @@ const AllocationSheet: React.FC<{
   const settings = useBudgetStore((s) => s.snapshot.settings);
   const [amount, setAmount] = useState(editing ? String(editing.allocated) : suggested > 0 ? String(suggested) : "");
   const [carriedIn, setCarriedIn] = useState(editing ? String(editing.carriedIn) : "");
-  const [currency, setCurrency] = useState<CurrencyCode>(editing ? settings.baseCurrency : settings.monthlyBudgetCurrency ?? settings.baseCurrency);
+  const [currency, setCurrency] = useState<CurrencyCode>(editing?.currency ?? settings.monthlyBudgetCurrency ?? settings.baseCurrency);
   const [date, setDate] = useState(editing ? `${editing.year}-${String(editing.month).padStart(2, "0")}-01` : todayDateInput());
   const [note, setNote] = useState(editing?.allocationNote ?? "");
 

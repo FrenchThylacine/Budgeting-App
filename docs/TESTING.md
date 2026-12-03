@@ -22,14 +22,16 @@ Testing is part of development.
 
 Run this checklist before every release.
 
-### Wallet history and carry precision (5.6.1)
+### Wallet history, carry precision and frozen currency (5.6.2)
 
 `tests/wallet-reset.test.ts` covers reset archiving, confirmed-fix archive data,
 month-scoped Wallet movements, source-record retention, and reset accounting.
 `tests/wallet-treasury.test.ts` covers exclusive Wallet category mapping,
 legacy `Fix` classification across adjustment, personal and budget-transfer
 types, preserved cash/budget effects, money-in/out totals, cent-exact
-positive/negative carry chains, historical edits and reset closes. For a
+positive/negative carry chains, historical edits, reset closes and stable
+historical totals across an exchange-rate refresh. `tests/wallet-rate-invariance.test.ts`
+also covers conversion and rate invariance. For a
 rendered check, run the app and verify each movement appears in one Wallet
 group; then inspect Settings → Financial history → Wallet history and Fixes.
 The Fixes tab opens by default and should include entries marked with Source
