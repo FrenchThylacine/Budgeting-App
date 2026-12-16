@@ -52,9 +52,10 @@ receivable or payable and exposes its conversion action.
 
 ### Loan-separated balances and history cleanup (5.7.0)
 
-The focused wallet suites also assert that every loan-linked ledger row is
-excluded from ordinary Wallet/Budget/Personal balances and added once to the
-loan-inclusive total. Loan rows expose their source → destination route.
+The focused wallet suites assert that active loan-linked rows are excluded from
+ordinary Wallet/Budget/Personal balances and added once to the loan-inclusive
+total, while settled/converted rows remain ordinary history. Loan rows expose
+their source → destination route.
 `tests/wallet-reset.test.ts` covers selected-history deletion: selected
 non-loan rows and their archive copies are removed, while linked loan rows are
 preserved. The Settings → Financial history Wallet and Fixes tabs provide the

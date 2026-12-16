@@ -2,7 +2,7 @@
 
 This is the active engineering tracker. A checkbox is ticked only after implementation **and** the relevant verification have both succeeded. "The code exists" is never sufficient.
 
-**Last updated:** 2026-12-16 (V5.7.1 in progress) — the loan display semantics were clarified: ordinary Wallet/Budget/Personal balances exclude every loan-linked row, while the loan-inclusive card adds active loan movements once.
+**Last updated:** 2026-12-16 (V5.7.1 in progress) — active loan rows are separated from ordinary Wallet/Budget/Personal balances; settled/converted history remains ordinary cash, and the loan-inclusive card adds active movements once.
 
 
 **Version:** 5.7.1. See `CHANGELOG.md` for what each version was.
@@ -12,9 +12,9 @@ This is the active engineering tracker. A checkbox is ticked only after implemen
 - [x] Reproduce the clarified requirement across Personal, Budget, and Person
       loan routes: ordinary Wallet/Budget/Personal balances must exclude loan
       rows, while the loan-inclusive card must include active loan movements.
-- [x] Update wallet derivation and presentation so all loan-linked entries are
-      excluded from ordinary balances and active loan movements are added once
-      to `totalWithLoans`.
+- [x] Update wallet derivation and presentation so active loan-linked entries
+      are excluded from ordinary balances, settled/converted rows remain in
+      historical cash, and active movements are added once to `totalWithLoans`.
 - [x] Add regressions for lending, borrowing, budget-side loans, and the
       reported Personal `$407` / Budget `$0` state.
 - [x] Update 5.7.1 package metadata, README, architecture/testing guides, and

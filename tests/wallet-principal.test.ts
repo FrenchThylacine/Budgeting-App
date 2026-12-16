@@ -150,6 +150,19 @@ describe("the stored principal", () => {
     expect(state.totalWithLoans).toBeCloseTo(1407 / 1.16);
   });
 
+  it("keeps returned and converted loan history in ordinary cash", () => {
+    const store = useBudgetStore.getState();
+    store.addLoan({
+      direction: "borrowed", amount: 400, currency: "USD", person: "Dad",
+      date: "2026-08-15", source: "Person", destination: "Personal",
+    });
+    const loan = useBudgetStore.getState().snapshot.settings.loans![0];
+    store.repayLoan(loan.id, 400);
+    const state = walletState(useBudgetStore.getState().snapshot);
+    expect(state.walletBalance).toBeCloseTo(200 / 1.16);
+    expect(state.totalWithLoans).toBeCloseTo(200 / 1.16);
+  });
+
   it("classifies budget-side loans into the reconciled budget balance", () => {
     useBudgetStore.getState().addLoan({
       direction: "lent", amount: 100, currency: "USD", person: "Sam",

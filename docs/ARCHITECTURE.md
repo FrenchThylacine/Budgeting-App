@@ -136,10 +136,10 @@ source archive copies are removed with their rows, while loan-linked rows are
 protected so a cleanup cannot orphan a loan. The action is confirmed in the UI
 and recorded in the audit trail.
 
-Loan accounting note: linked loan rows are excluded from ordinary Wallet,
-Budget, and Personal balances. Active loan movements are added once to the
-loan-inclusive card, so a payable loan appears there rather than inflating the
-headline balances.
+Loan accounting note: active linked loan rows are excluded from ordinary
+Wallet, Budget, and Personal balances. Active loan movements are added once in
+the loan-inclusive card; returned/converted rows stay in ordinary historical
+cash so settling a loan cannot erase a prior balance.
 
 Monthly budget status is shared by Stats and Home bars, trend lines and recent-period charts. Each bar is matched by explicit year/month metadata to its ledger allocation; spending and allocation are compared in base currency. Historical exact matches are green with a gold indicator; the current month stays orange with green/red/gold status overlays and high-contrast orange hatching. A past month with no allocation is neutral and is not compared to the current setting; Wallet lets the user add that month's actual allocation. Its month editor can also correct carried-in budget. The `budget-carry` wallet entry adjusts only the budget claim, not wallet cash, and recalculates remaining/carry values downstream. Selectors use transaction-date keys and personal-funded spending; wallet transfers and loan movements never enter spending graphs. The daily forecast draws actual cumulative spending as an unfilled solid line, then starts the dashed projection at the actual endpoint; the budget is a separate dashed reference. Flat portions of the actual line mean no transaction was recorded on those days.
 

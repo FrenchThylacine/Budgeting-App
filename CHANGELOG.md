@@ -41,8 +41,9 @@ with one small fix gets a patch rather than a new minor.
 
 ## 5.7.1 — 2026-12-16 — Loan-free headline balances
 
-- Wallet Balance now excludes every loan-linked movement, regardless of whether
-  the loan is Personal, Budget, or another Person relationship.
+- Wallet Balance now excludes active loan-linked movements, regardless of
+  whether the loan is Personal, Budget, or another Person relationship;
+  returned/converted history remains ordinary cash so it cannot be wiped.
 - Total including active loans adds those active loan movements once, so the
   `$1,000` loan appears in the loan-inclusive card rather than inflating the
   ordinary Wallet, Personal, or Budget cards. The reported Personal `$407` /

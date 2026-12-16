@@ -92,10 +92,6 @@ export const CARRY_IN_ADJUSTMENT_TYPE: WalletEntryType = "budget-carry";
 
 /** How much a ledger entry changes the amount of cash held. */
 export function walletEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanId">): number {
-  // Loan-linked rows are kept in the ledger for history, but the headline
-  // Wallet Balance is the amount excluding loans. The loan-inclusive card
-  // adds their cash movements back explicitly below.
-  if (entry.loanId) return 0;
   // A budget→personal transfer is an internal reclassification. Treating it as
   // an inflow or an outflow would make the total cash jump for a move that
   // did not involve any money leaving or arriving.
@@ -112,9 +108,6 @@ export function walletEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanI
 
 /** How much a ledger entry changes the allocated budget still available. */
 export function budgetEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanBudgetEffect" | "loanId">): number {
-  // Ordinary Budget Balance excludes every loan-linked movement. The separate
-  // loanBudgetEffect reconciliation is applied only to the with-loans view.
-  if (entry.loanId) return 0;
   if ("loanBudgetEffect" in entry && entry.loanBudgetEffect != null) return entry.loanBudgetEffect;
   if (entry.type === ALLOCATION_TYPE) return entry.amount;
   if (entry.type === TRANSFER_TYPE) return -entry.amount;
@@ -319,10 +312,18 @@ function compose(
   snapshot: BudgetSnapshot,
   effect: (entry: Pick<WalletEntry, "type" | "amount" | "loanId">) => number,
 ): WalletCurrencySlice[] {
+  const activeLoanIds = new Set(
+    (snapshot.settings.loans ?? [])
+      .filter((loan) => !loan.returnedAt && !loan.convertedAt)
+      .map((loan) => loan.id),
+  );
   const byCurrency = new Map<CurrencyCode, number>();
   const convertedByCurrency = new Map<CurrencyCode, number>();
 
   for (const entry of allWalletEntries(snapshot)) {
+    // Active loan movements belong exclusively to the loan-inclusive card.
+    // Settled/converted rows remain ordinary historical cash.
+    if (entry.loanId && activeLoanIds.has(entry.loanId)) continue;
     const moved = effect(entry);
     if (moved === 0) continue;
     // Accumulated in the entry's own currency: this is the number the reader
@@ -340,8 +341,9 @@ function compose(
    * Spending is part of the balance, and was missed here at first.
    *
    * `walletBalance` is every ordinary ledger movement, minus budget spending.
-   * Loan-linked rows are deliberately omitted; the loan-inclusive card adds
-   * their cash movements back explicitly.
+   * Active loan-linked rows are deliberately omitted; the loan-inclusive card
+   * adds those active movements back explicitly. Settled/converted rows remain
+   * ordinary historical cash.
    *
    * Charged in the currency the transaction was recorded in, for the same
    * reason everything else here is: a €40 lunch reduces the euros.
@@ -423,6 +425,11 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
     historicalAmountInCurrency(amount, currency, historical, walletCurrency, snapshot.settings);
 
   const movements: WalletMovement[] = [];
+  const activeLoanIds = new Set(
+    (snapshot.settings.loans ?? [])
+      .filter((loan) => !loan.returnedAt && !loan.convertedAt)
+      .map((loan) => loan.id),
+  );
 
   let walletBalance = 0;
   let budgetRemaining = 0;
@@ -432,14 +439,17 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
   let moneyOut = 0;
 
   for (const entry of entries) {
+    const loanMovement = entry.loanId != null && activeLoanIds.has(entry.loanId);
     const walletDelta = base(walletEffect(entry), entry.currency, entry);
     const budgetDelta = base(budgetEffect(entry), entry.currency, entry);
-    walletBalance += walletDelta;
-    budgetRemaining += budgetDelta;
+    if (!loanMovement) {
+      walletBalance += walletDelta;
+      budgetRemaining += budgetDelta;
+    }
     if (entry.type === ALLOCATION_TYPE) allocatedTotal += base(entry.amount, entry.currency, entry);
     if (entry.type === TRANSFER_TYPE) transferredToPersonal += base(entry.amount, entry.currency, entry);
     const internalCorrection = isInternalWalletCorrection(entry);
-    if (!internalCorrection) {
+    if (!internalCorrection && !loanMovement) {
       if (walletDelta > 0) moneyIn += walletDelta;
       if (walletDelta < 0) moneyOut += -walletDelta;
     }
@@ -493,18 +503,18 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
   movements.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
   const activeLoans = (snapshot.settings.loans ?? []).filter((loan) => !loan.returnedAt && !loan.convertedAt);
-  const activeLoanIds = new Set(activeLoans.map((loan) => loan.id));
+  const activeLoanIdsForTotals = new Set(activeLoans.map((loan) => loan.id));
   const loanBalance = activeLoans.reduce((total, loan) => {
     const outstanding = Math.max(0, loan.amount - (loan.repaidAmount ?? 0));
     const value = normalizeAmount(outstanding, loan.currency, { ...snapshot.settings, baseCurrency: walletCurrency });
     return total + (loan.direction === "lent" ? value : -value);
   }, 0);
   const loanBudgetEffect = entries
-    .filter((entry) => entry.loanId && activeLoanIds.has(entry.loanId))
+    .filter((entry) => entry.loanId && activeLoanIdsForTotals.has(entry.loanId))
     .reduce((total, entry) => total + base(entry.loanBudgetEffect ?? 0, entry.currency, entry), 0);
   const loanCashEffect = entries
-    .filter((entry) => entry.loanId && activeLoanIds.has(entry.loanId))
-    .reduce((total, entry) => total + base(walletEffect({ ...entry, loanId: undefined }), entry.currency, entry), 0);
+    .filter((entry) => entry.loanId && activeLoanIdsForTotals.has(entry.loanId))
+    .reduce((total, entry) => total + base(walletEffect(entry), entry.currency, entry), 0);
   const totalWithLoans = walletBalance + loanCashEffect;
   const budgetRemainingWithLoans = budgetRemaining - loanBudgetEffect;
 
