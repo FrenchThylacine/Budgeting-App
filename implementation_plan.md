@@ -19,7 +19,7 @@ This is the active engineering tracker. A checkbox is ticked only after implemen
 - [x] Bump package metadata to 5.6.3 and keep lockfile metadata aligned.
 - [x] Run full tests (1,077 passing / 84 skipped), frontend/server builds, and `git diff --check`.
 - [x] Commit the verified fix (`a648b3b`, `fix: keep loan totals and month carry accounting separate`).
-- [ ] Push the verified commit if GitHub credentials are available; **blocked in this environment** because Git cannot read a GitHub username/token over the HTTPS remote. The local commit is ready at `ac426f8`.
+- [ ] Push the verified commits if GitHub credentials are available; **blocked in this environment** because Git cannot read a GitHub username/token over the HTTPS remote. The local commits are ready at `ac426f8`, `6c7bf33`, and `aa1b394`.
 
 **Current verification evidence:** `npm test` reports 1,077 passing and 84
 skipped; `npm run build`, `npm run server:build`, and `git diff --check` all
