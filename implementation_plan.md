@@ -21,8 +21,9 @@ This is the active engineering tracker. A checkbox is ticked only after implemen
       changelog with the clarified semantics.
 - [x] Run full tests/builds: 1,079 passing / 84 skipped, frontend/server builds,
       and `git diff --check` all pass.
-- [ ] Commit the patch, then record the final hashes; push remains blocked by
-      missing GitHub credentials.
+- [x] Commit the verified 5.7.1 patch (`adb8b21`, `fix: keep headline balances free of loans`).
+- [ ] Push remains blocked by missing GitHub credentials; the local branch is
+      ready for an authenticated `git push origin main`.
 
 **5.7.1 verification evidence:** Focused wallet suites pass (78/78). Full
 Vitest reports 1,079 passing / 84 skipped; frontend and server builds and
