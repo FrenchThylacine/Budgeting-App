@@ -95,7 +95,13 @@ export function walletEffect(entry: Pick<WalletEntry, "type" | "amount">): numbe
   // A budget→personal transfer is an internal reclassification. Treating it as
   // an inflow or an outflow would make the total cash jump for a move that
   // did not involve any money leaving or arriving.
-  if (entry.type === TRANSFER_TYPE || entry.type === "transfer-in" || entry.type === CARRY_IN_ADJUSTMENT_TYPE) return 0;
+  // A month close is a planning decision, not money arriving or leaving the
+  // wallet. Older releases persisted the displayed carry delta as a
+  // `rollover` ledger row and let it change cash; that made a +$1 carry add a
+  // dollar to the wallet and a -$199 carry remove it. Carry is already
+  // represented by the close record and `budgetPeriods`, so legacy and new
+  // rollover rows must be cash-neutral.
+  if (entry.type === TRANSFER_TYPE || entry.type === "transfer-in" || entry.type === CARRY_IN_ADJUSTMENT_TYPE || entry.type === "rollover") return 0;
   if (entry.type === "fix") return entry.amount;
   return entry.amount;
 }

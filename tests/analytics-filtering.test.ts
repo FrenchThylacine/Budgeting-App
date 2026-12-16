@@ -15,7 +15,7 @@ import type { BudgetSnapshot, SpendingEntry } from "../src/domain/types";
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function entry(overrides: Partial<SpendingEntry>): SpendingEntry {
-  return {
+  const value: SpendingEntry = {
     id: `e-${Math.random().toString(36).slice(2)}`,
     year: 2026,
     month: 7,
@@ -31,6 +31,10 @@ function entry(overrides: Partial<SpendingEntry>): SpendingEntry {
     updatedAt: "2026-07-09T00:00:00Z",
     ...overrides,
   };
+  // The selector now uses canonical ISO dates. Keep fixture dates aligned
+  // with year/month overrides unless a test deliberately supplies a date.
+  if (!overrides.date) value.date = `${value.year}-${String(value.month).padStart(2, "0")}-09`;
+  return value;
 }
 
 function snapshotWith(entries: SpendingEntry[]): BudgetSnapshot {

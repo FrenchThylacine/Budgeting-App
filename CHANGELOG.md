@@ -9,6 +9,7 @@ with one small fix gets a patch rather than a new minor.
 
 | Version | What it was |
 | --- | --- |
+| **5.6.3** | Keeps month-close carry decisions out of Wallet cash, hardens loan-total regressions, and completes loan/statistics labels |
 | **5.6.2** | Keeps historical Wallet budget and carry figures stable across exchange-rate refreshes |
 | **5.6.1** | Separates Wallet operation categories, classifies hidden internal corrections, and prevents minor-unit carry drift |
 | **5.6.0** | Keeps Wallet focused on the selected month and moves older entries into collapsible, color-coded Settings history with seven-day reset/fix archives |
@@ -35,6 +36,29 @@ with one small fix gets a patch rather than a new minor.
 | **2.0.0**–**2.1.0** | Accounts, Excel import, dedicated editors, scenarios, swipe, the first identity |
 | **1.0.0**–**1.1.0** | The first working budget: activities, spending, wishlist, reports |
 | **0.1.0**–**0.2.0** | Before it was an application |
+
+## 5.6.3 — 2026-12-16 — Wallet cash and loan-total corrections
+
+- **Month close no longer changes cash.** A close decision is a planning event,
+  not a deposit or withdrawal. The persisted `rollover` row is now explicitly
+  cash-neutral, so a positive carry such as `$1` cannot inflate Wallet Balance
+  and a negative carry such as `$199` cannot subtract from it. This applies to
+  legacy rollover rows already present in saved snapshots as well as new closes.
+- **Loan totals are regression-locked in both directions.** Lending and
+  borrowing still create one real cash movement, while the active receivable or
+  payable is applied once to the net “Total including active loans” figure. The
+  cash total and the loan-adjusted total therefore cannot double-count the same
+  principal; budget and personal loan positions continue to reconcile.
+- **Loan history is clearer and complete.** Active rows now identify whether
+  the amount is receivable or payable and expose the existing conversion action.
+  The empty-loan state and Analytics forecast reference now use their
+  translated descriptions, removing stale dictionary entries and keeping all
+  five language dictionaries aligned with the UI.
+- **Canonical-date filtering fixtures were corrected.** Analytics regression
+  data now keeps `year`/`month` and ISO `date` consistent, matching the
+  production selector and preventing false cross-month results.
+- No database migration is required. Package and lockfile metadata move from
+  5.6.2 to 5.6.3.
 
 ## 5.6.2 — 2026-12-03 — Freeze historical budget conversions
 

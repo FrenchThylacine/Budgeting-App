@@ -111,6 +111,23 @@ describe("the stored principal", () => {
     expect(returned.budgetRemainingWithLoans + returned.personalBalanceWithLoans).toBeCloseTo(returned.totalWithLoans);
   });
 
+  it("keeps the loan-adjusted total stable when borrowed cash enters the wallet", () => {
+    const before = walletState(useBudgetStore.getState().snapshot);
+    useBudgetStore.getState().addLoan({
+      direction: "borrowed", amount: 100, currency: "USD", person: "Sam",
+      date: "2026-08-15", source: "Person", destination: "Personal",
+    });
+    const after = walletState(useBudgetStore.getState().snapshot);
+
+    // The cash really arrived, so Wallet Balance changes. The corresponding
+    // payable is already included in Total including active loans, so that
+    // net figure must not change and must not count the principal twice.
+    expect(after.walletBalance).toBeGreaterThan(before.walletBalance);
+    expect(after.loanBalance).toBeCloseTo(-100 / 1.16);
+    expect(after.totalWithLoans).toBeCloseTo(before.walletBalance);
+    expect(after.personalBalanceWithLoans + after.budgetRemainingWithLoans).toBeCloseTo(after.totalWithLoans);
+  });
+
   it("classifies budget-side loans into the reconciled budget balance", () => {
     useBudgetStore.getState().addLoan({
       direction: "lent", amount: 100, currency: "USD", person: "Sam",

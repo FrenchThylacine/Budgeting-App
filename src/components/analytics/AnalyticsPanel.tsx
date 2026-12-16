@@ -579,6 +579,11 @@ export const AnalyticsPanel: React.FC = () => {
                 formatTick={tick}
                 height={220}
               />
+              <p className="text-caption" style={{ margin: "8px 0 0" }}>
+                {forecast.budget != null
+                  ? t("stats.budgetReference", { amount: money(forecast.budget) })
+                  : t("stats.noBudgetReference")}
+              </p>
               {pacing != null && (
                 <StatRow
                   items={[

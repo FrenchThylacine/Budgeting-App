@@ -40,10 +40,28 @@ In the active editable month, confirm that a Fix row can be edited and deleted;
 select an older month and unlock historical editing before repeating those
 actions. Confirm the Wallet movement-type dropdown includes `Fix`.
 
+### Wallet cash and loan totals (5.6.3)
+
+`tests/wallet-treasury.test.ts` verifies that legacy positive and negative
+`rollover` rows do not alter Wallet Balance, Personal Balance, or the loan
+adjusted total. `tests/wallet-principal.test.ts` covers both lending and
+borrowing: the principal changes cash once, the active receivable/payable is
+applied once to the “Total including active loans” card, and budget plus
+personal positions reconcile. The Wallet UI also labels each active loan as
+receivable or payable and exposes its conversion action.
+
 ## Last recorded automated run — 2026-08-22
 
 - `npm test` with `TEST_DATABASE_URL` set: passed — **542 tests across 30 files** (467 unit, 75 integration against local PostgreSQL 17).
 - `npm run build` and `npm run server:build`: passed.
+
+## 5.6.3 verification — 2026-12-16
+
+- `npm test`: **1,077 tests passed, 84 skipped** across 59 passing files (3
+  database-dependent files skipped without `TEST_DATABASE_URL`).
+- `npm run build`: passed (TypeScript and Vite production bundle).
+- `npm run server:build`: passed.
+- `git diff --check`: passed.
 
 ### Wallet/loan release check (5.4.3)
 

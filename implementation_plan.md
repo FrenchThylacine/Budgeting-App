@@ -2,10 +2,29 @@
 
 This is the active engineering tracker. A checkbox is ticked only after implementation **and** the relevant verification have both succeeded. "The code exists" is never sufficient.
 
-**Last updated:** 2026-09-01 (V5.1 — correction pass) — escorts that fly *with* the lead instead of orbiting it, a wallet reset that stays reset when the exchange rate moves, a category outline you can actually see, and one less mark on every card.
+**Last updated:** 2026-12-16 (V5.6.2 takeover) — stale local 5.0.1 work was discarded and `main` was reset to GitHub `origin/main` at the 5.6.2 release before re-auditing the wallet and loan calculations.
 
 
-**Version:** 5.0.0. See `CHANGELOG.md` for what each version was.
+**Version:** 5.6.2 (release baseline; the pending bug-fix release will be 5.6.3). See `CHANGELOG.md` for what each version was.
+
+## Current bug-fix checkpoint — 2026-12-16 (5.6.2 → 5.6.3)
+
+- [x] Fetch GitHub and confirm `origin/main` is the 5.6.2 release (`cf00dee`).
+- [x] Discard the stale local 5.0.1 commit and reset `main` to `origin/main`.
+- [x] Audit the current loan model, wallet totals, month-close rollover path, and existing regression coverage before editing.
+- [x] Reproduce and audit the loan-total presentation/accounting path against the 5.6.2 model; active principal changes cash exactly once and the net loan-adjusted total remains stable for both lending and borrowing.
+- [x] Prevent month-close carry-over records from changing actual wallet cash or personal balance; legacy and newly written `rollover` rows are now cash-neutral.
+- [x] Add focused regressions for both reported defects and run the wallet, loan, carry, and rate-invariance suites (82 tests passing).
+- [x] Update README, architecture/testing guides, and the detailed 5.6.3 changelog entry.
+- [x] Bump package metadata to 5.6.3 and keep lockfile metadata aligned.
+- [x] Run full tests (1,077 passing / 84 skipped), frontend/server builds, and `git diff --check`.
+- [x] Commit the verified fix (`a648b3b`, `fix: keep loan totals and month carry accounting separate`).
+- [ ] Push the verified commit if GitHub credentials are available; otherwise record the blocker here.
+
+**Current verification evidence:** `npm test` reports 1,077 passing and 84
+skipped; `npm run build`, `npm run server:build`, and `git diff --check` all
+pass on the 5.6.3 working tree. The skipped files require a configured test
+database and are unchanged by this patch.
 
 **Verification state.** **1044 tests across 60 files, all passing** (83 skipped) — TypeScript clean for **both** targets, both bundles build clean. **`scripts/verify-browser.mjs` drives a real Chrome on a brand-new account each run: 66 checks, all passing**, including six phone widths, two presets *and a theme built through the picker at run time*, and measurements of the loading animation rather than assertions about it. **`scripts/verify-airshow.mjs` steps the loading animation frame by frame on a replaced clock and photographs it at thirteen points**, so the numbers and the picture describe the same instant. **`scripts/verify-cards.mjs` photographs and measures the activity and transaction cards.** **`scripts/verify-tutorial.mjs` walks the tour itself: 12 checks**, at a desktop and a phone width. Nothing from 2026-08-17 onward is verified in production.
 

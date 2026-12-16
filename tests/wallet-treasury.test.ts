@@ -416,6 +416,27 @@ describe("crossing a month boundary", () => {
     expect(september.remaining).toBeCloseTo(775, 6);
   });
 
+  it("keeps legacy positive and negative month-close rollover rows out of cash", () => {
+    const snapshot = budget();
+    personalMoney(snapshot, 407, "2026-08-01", "personal-opening");
+    snapshot.years["2026"].walletEntries.push(
+      {
+        id: "rollover-positive", year: 2026, month: 10, date: "2026-10-31", amount: 1,
+        currency: "USD", source: "Month close", type: "rollover", note: "", createdAt: "2026-10-31T00:00:00Z",
+      },
+      {
+        id: "rollover-negative", year: 2026, month: 12, date: "2026-12-31", amount: -199,
+        currency: "USD", source: "Month close", type: "rollover", note: "", createdAt: "2026-12-31T00:00:00Z",
+      },
+    );
+
+    const state = walletState(snapshot);
+    expect(state.walletBalance).toBe(407);
+    expect(state.personalBalance).toBe(407);
+    expect(state.budgetRemaining).toBe(0);
+    expect(state.totalWithLoans).toBe(407);
+  });
+
   it("carries exact minor units through small positive and negative balances", () => {
     const snapshot = budget();
     allocation(snapshot, 0.1, "2026-01-01");
