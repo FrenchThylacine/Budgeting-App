@@ -2,10 +2,10 @@
 
 This is the active engineering tracker. A checkbox is ticked only after implementation **and** the relevant verification have both succeeded. "The code exists" is never sufficient.
 
-**Last updated:** 2026-12-16 (V5.6.2 takeover) — stale local 5.0.1 work was discarded and `main` was reset to GitHub `origin/main` at the 5.6.2 release before re-auditing the wallet and loan calculations.
+**Last updated:** 2026-12-16 (V5.6.3 verified) — stale local 5.0.1 work was discarded, `main` was reset to GitHub `origin/main` at 5.6.2, and the wallet/loan corrections were implemented and verified.
 
 
-**Version:** 5.6.2 (release baseline; the pending bug-fix release will be 5.6.3). See `CHANGELOG.md` for what each version was.
+**Version:** 5.6.3. See `CHANGELOG.md` for what each version was.
 
 ## Current bug-fix checkpoint — 2026-12-16 (5.6.2 → 5.6.3)
 
