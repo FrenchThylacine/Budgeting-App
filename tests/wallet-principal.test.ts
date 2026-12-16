@@ -92,7 +92,7 @@ beforeEach(() => {
 });
 
 describe("the stored principal", () => {
-  it("keeps the total stable as a personal loan is lent and fully repaid", () => {
+  it("keeps the loan-adjusted total stable as a personal loan is lent and fully repaid", () => {
     const before = walletState(useBudgetStore.getState().snapshot);
     useBudgetStore.getState().addLoan({
       direction: "lent", amount: 100, currency: "USD", person: "Sam",
@@ -100,6 +100,7 @@ describe("the stored principal", () => {
     });
     const lent = walletState(useBudgetStore.getState().snapshot);
     expect(lent.loanBalance).toBeCloseTo(100 / 1.16);
+    expect(lent.walletBalance).toBeCloseTo(before.walletBalance - 100 / 1.16);
     expect(lent.totalWithLoans).toBeCloseTo(before.walletBalance);
     expect(lent.budgetRemainingWithLoans + lent.personalBalanceWithLoans).toBeCloseTo(lent.totalWithLoans);
 
@@ -107,6 +108,7 @@ describe("the stored principal", () => {
     useBudgetStore.getState().repayLoan(loanId, 100);
     const returned = walletState(useBudgetStore.getState().snapshot);
     expect(returned.loanBalance).toBe(0);
+    expect(returned.walletBalance).toBeCloseTo(before.walletBalance);
     expect(returned.totalWithLoans).toBeCloseTo(before.walletBalance);
     expect(returned.budgetRemainingWithLoans + returned.personalBalanceWithLoans).toBeCloseTo(returned.totalWithLoans);
   });
@@ -120,12 +122,33 @@ describe("the stored principal", () => {
     const after = walletState(useBudgetStore.getState().snapshot);
 
     // The cash really arrived, so Wallet Balance changes. The corresponding
-    // payable is already included in Total including active loans, so that
-    // net figure must not change and must not count the principal twice.
-    expect(after.walletBalance).toBeGreaterThan(before.walletBalance);
+    // payable is already included in Total including active loans, so that net
+    // figure must not change and must not count the principal twice.
+    expect(after.walletBalance).toBeCloseTo(before.walletBalance + 100 / 1.16);
     expect(after.loanBalance).toBeCloseTo(-100 / 1.16);
     expect(after.totalWithLoans).toBeCloseTo(before.walletBalance);
     expect(after.personalBalanceWithLoans + after.budgetRemainingWithLoans).toBeCloseTo(after.totalWithLoans);
+  });
+
+  it("preserves the reported 407 personal and zero budget balances", () => {
+    const snapshot = withWallet();
+    snapshot.years["2026"].walletEntries = [];
+    useBudgetStore.setState({ snapshot, hydrated: true, undoStack: [], redoStack: [] });
+    useBudgetStore.getState().addWalletEntry({
+      year: 2026, month: 8, date: "2026-08-15", amount: 407, currency: "USD",
+      source: "Personal", type: "personal", note: "",
+    });
+    useBudgetStore.getState().addLoan({
+      direction: "borrowed", amount: 1000, currency: "USD", person: "MEDMUN",
+      date: "2026-08-15", source: "Personal", destination: "Person",
+    });
+
+    const state = walletState(useBudgetStore.getState().snapshot);
+    expect(state.walletBalance).toBeCloseTo(1407 / 1.16);
+    expect(state.budgetRemaining).toBe(0);
+    expect(state.budgetRemainingWithLoans).toBe(0);
+    expect(state.personalBalanceWithLoans).toBeCloseTo(407 / 1.16);
+    expect(state.totalWithLoans).toBeCloseTo(407 / 1.16);
   });
 
   it("classifies budget-side loans into the reconciled budget balance", () => {

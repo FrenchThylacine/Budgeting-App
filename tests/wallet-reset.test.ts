@@ -42,6 +42,30 @@ function walletTotal(): number {
 afterEach(() => load());
 
 describe("resetting the wallet", () => {
+  it("deletes selected wallet history rows without deleting linked loan records", () => {
+    const snapshot = load();
+    const record = snapshot.years["2026"];
+    record.walletEntries.push({
+      id: "history-delete-me", year: 2026, month: 8, date: "2026-08-12", amount: 3,
+      currency: "EUR", source: "Old cash", type: "personal", note: "", createdAt: "2026-08-12T00:00:00Z",
+    });
+    record.walletEntries.push({
+      id: "history-keep-loan", year: 2026, month: 8, date: "2026-08-12", amount: 5,
+      currency: "EUR", source: "Loan", type: "adjustment", loanId: "loan-history", note: "", createdAt: "2026-08-12T00:00:00Z",
+    });
+    snapshot.settings.walletHistoryArchive = [{
+      id: "archive-history", cutoffDate: "2026-08-13", archivedAt: "2026-08-13T00:00:00Z", expiresAt: "2099-01-01T00:00:00Z", reason: "fix",
+      entries: [{ id: "history-delete-me", date: "2026-08-12", label: "Old cash", note: "", direction: "in", amountBase: 3, amountNative: 3, currency: "EUR", kind: "personal", walletDelta: 3, budgetDelta: 0 }],
+    }];
+
+    useBudgetStore.getState().removeWalletEntries(["history-delete-me", "history-keep-loan"]);
+
+    const after = useBudgetStore.getState().snapshot;
+    expect(after.years["2026"].walletEntries.some((entry) => entry.id === "history-delete-me")).toBe(false);
+    expect(after.years["2026"].walletEntries.some((entry) => entry.id === "history-keep-loan")).toBe(true);
+    expect(useBudgetStore.getState().snapshot.settings.walletHistoryArchive).toHaveLength(0);
+  });
+
   it("makes the balance exactly zero", () => {
     const snapshot = load();
     snapshot.settings.selectedYear = 2026;

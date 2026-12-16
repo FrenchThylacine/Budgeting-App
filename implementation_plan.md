@@ -2,10 +2,10 @@
 
 This is the active engineering tracker. A checkbox is ticked only after implementation **and** the relevant verification have both succeeded. "The code exists" is never sufficient.
 
-**Last updated:** 2026-12-16 (V5.6.3 verified) — stale local 5.0.1 work was discarded, `main` was reset to GitHub `origin/main` at 5.6.2, and the wallet/loan corrections were implemented and verified.
+**Last updated:** 2026-12-16 (V5.7.0 verified) — stale local 5.0.1 work was discarded, `main` was reset to GitHub `origin/main` at 5.6.2, and the wallet/loan/history corrections were implemented and verified.
 
 
-**Version:** 5.6.3. See `CHANGELOG.md` for what each version was.
+**Version:** 5.7.0. See `CHANGELOG.md` for what each version was.
 
 ## Current bug-fix checkpoint — 2026-12-16 (5.6.2 → 5.6.3)
 
@@ -25,6 +25,28 @@ This is the active engineering tracker. A checkbox is ticked only after implemen
 skipped; `npm run build`, `npm run server:build`, and `git diff --check` all
 pass on the 5.6.3 working tree. The skipped files require a configured test
 database and are unchanged by this patch.
+
+## Follow-up correction — 2026-12-16 (5.7.0 loan display, personal balance, and history cleanup)
+
+- [x] Reproduce the reported 5.6.3 state: a person-to-person payable loan was
+      being double-counted across the ordinary and loan-inclusive views, while
+      carry rows also left a one-unit budget/personal residue.
+- [x] Keep each loan-linked cash movement in Wallet Balance exactly once and
+      apply its signed outstanding principal exactly once to the loan-inclusive
+      and Personal figures.
+- [x] Ensure the corrected derived balances read Personal `$407`, Budget `$0`
+      for the reported scenario, with no carry-row drift.
+- [x] Show the loan source → destination type in each loan row.
+- [x] Add/update focused loan and balance regressions; focused suites pass (78 tests).
+- [x] Add the selectable Wallet/Fix history deletion controls to the Settings guide and changelog.
+- [x] Run full tests (1,079 passing / 84 skipped), frontend/server builds, update 5.7.0 metadata/docs, and `git diff --check`.
+- [ ] Commit; push remains blocked by
+      the existing GitHub credential limitation.
+
+**Follow-up verification evidence:** Focused wallet/history suites pass (78/78).
+Full Vitest reports 1,079 passing / 84 skipped, frontend build, server build,
+and whitespace checks pass on the 5.7.0 working tree. Database-dependent suites
+remain skipped without `TEST_DATABASE_URL`.
 
 **Verification state.** **1044 tests across 60 files, all passing** (83 skipped) — TypeScript clean for **both** targets, both bundles build clean. **`scripts/verify-browser.mjs` drives a real Chrome on a brand-new account each run: 66 checks, all passing**, including six phone widths, two presets *and a theme built through the picker at run time*, and measurements of the loading animation rather than assertions about it. **`scripts/verify-airshow.mjs` steps the loading animation frame by frame on a replaced clock and photographs it at thirteen points**, so the numbers and the picture describe the same instant. **`scripts/verify-cards.mjs` photographs and measures the activity and transaction cards.** **`scripts/verify-tutorial.mjs` walks the tour itself: 12 checks**, at a desktop and a phone width. Nothing from 2026-08-17 onward is verified in production.
 

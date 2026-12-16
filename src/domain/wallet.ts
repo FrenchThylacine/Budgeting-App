@@ -91,7 +91,7 @@ export const TRANSFER_TYPE: WalletEntryType = "transfer";
 export const CARRY_IN_ADJUSTMENT_TYPE: WalletEntryType = "budget-carry";
 
 /** How much a ledger entry changes the amount of cash held. */
-export function walletEffect(entry: Pick<WalletEntry, "type" | "amount">): number {
+export function walletEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanId">): number {
   // A budget→personal transfer is an internal reclassification. Treating it as
   // an inflow or an outflow would make the total cash jump for a move that
   // did not involve any money leaving or arriving.
@@ -107,7 +107,7 @@ export function walletEffect(entry: Pick<WalletEntry, "type" | "amount">): numbe
 }
 
 /** How much a ledger entry changes the allocated budget still available. */
-export function budgetEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanBudgetEffect">): number {
+export function budgetEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanBudgetEffect" | "loanId">): number {
   if ("loanBudgetEffect" in entry && entry.loanBudgetEffect != null) return entry.loanBudgetEffect;
   if (entry.type === ALLOCATION_TYPE) return entry.amount;
   if (entry.type === TRANSFER_TYPE) return -entry.amount;
@@ -224,11 +224,11 @@ export function walletMovementsForMonth(
 }
 
 export interface WalletState {
-  /** Actual money held. The headline figure. */
+  /** Actual cash held, including principal received or lent. */
   walletBalance: number;
   /** Net outstanding receivables less payables, excluding settled loans. */
   loanBalance: number;
-  /** Cash plus active loan receivables less payables. */
+  /** Cash plus receivables less payables. */
   totalWithLoans: number;
   /** Allocated budget money still available, carried across months. */
   budgetRemaining: number;
@@ -310,7 +310,7 @@ export interface WalletCurrencySlice {
  */
 function compose(
   snapshot: BudgetSnapshot,
-  effect: (entry: Pick<WalletEntry, "type" | "amount">) => number,
+  effect: (entry: Pick<WalletEntry, "type" | "amount" | "loanId">) => number,
 ): WalletCurrencySlice[] {
   const byCurrency = new Map<CurrencyCode, number>();
   const convertedByCurrency = new Map<CurrencyCode, number>();
@@ -332,11 +332,9 @@ function compose(
   /*
    * Spending is part of the balance, and was missed here at first.
    *
-   * `walletBalance` is *every ledger movement, minus budget spending* — money
-   * that left the wallet by being spent left it just as surely as money moved
-   * out by hand. Summing only the ledger rows made the composition disagree
-   * with the balance beside it, and the wallet reset, which zeroes each
-   * currency from this, left the spent portion standing.
+   * `walletBalance` is every ledger movement, minus budget spending. Loan
+   * principal is real cash when it is received or lent; the signed outstanding
+   * balance below then reconciles that cash in the loan-inclusive card.
    *
    * Charged in the currency the transaction was recorded in, for the same
    * reason everything else here is: a €40 lunch reduces the euros.

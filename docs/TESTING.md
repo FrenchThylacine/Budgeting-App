@@ -50,6 +50,19 @@ applied once to the “Total including active loans” card, and budget plus
 personal positions reconcile. The Wallet UI also labels each active loan as
 receivable or payable and exposes its conversion action.
 
+### Loan-separated balances and history cleanup (5.7.0)
+
+The focused wallet suites also assert that loan-linked ledger rows contribute
+cash once and reconcile their signed outstanding amount in the loan-inclusive
+and Personal figures. Loan rows expose their source → destination route.
+`tests/wallet-reset.test.ts` covers selected-history deletion: selected
+non-loan rows and their archive copies are removed, while linked loan rows are
+preserved. The Settings → Financial history Wallet and Fixes tabs provide the
+same selected/all deletion actions with confirmation.
+
+The 2026-12-16 full run passed **1,079 tests with 84 skipped** across 59
+files; frontend and server builds and `git diff --check` also passed.
+
 ## Last recorded automated run — 2026-08-22
 
 - `npm test` with `TEST_DATABASE_URL` set: passed — **542 tests across 30 files** (467 unit, 75 integration against local PostgreSQL 17).

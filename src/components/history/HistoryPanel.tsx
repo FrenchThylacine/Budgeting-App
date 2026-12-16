@@ -37,6 +37,7 @@ export const HistoryPanel: React.FC = () => {
   const pruneWalletHistoryArchive = useBudgetStore((s) => s.pruneWalletHistoryArchive);
   const updateWalletEntry = useBudgetStore((s) => s.updateWalletEntry);
   const removeWalletEntry = useBudgetStore((s) => s.removeWalletEntry);
+  const removeWalletEntries = useBudgetStore((s) => s.removeWalletEntries);
   const mutable = useBudgetStore((s) => s.isCurrentPeriodMutable)();
   const calculation = useMemo(() => calculateYear(snapshot), [snapshot]);
   const setMonthlyNote = useBudgetStore((s) => s.setMonthlyNote);
@@ -46,6 +47,7 @@ export const HistoryPanel: React.FC = () => {
   const [noteMonth, setNoteMonth] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [editingFix, setEditingFix] = useState<WalletEntry | null>(null);
+  const [selectedHistoryIds, setSelectedHistoryIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     pruneWalletHistoryArchive();
@@ -103,6 +105,22 @@ export const HistoryPanel: React.FC = () => {
     }
     return [...groups.entries()];
   }, [olderWallet]);
+
+  const toggleHistorySelection = (id: string) => {
+    setSelectedHistoryIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const deleteHistory = (ids: string[], messageKey: string) => {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    if (!window.confirm(t(messageKey, { count: unique.length }))) return;
+    removeWalletEntries(unique);
+    setSelectedHistoryIds(new Set());
+  };
 
   const tabs: { value: Tab; labelKey: string; count?: number }[] = [
     { value: "fixes", labelKey: "wallet.fixes", count: internalCorrections.length },
@@ -361,6 +379,22 @@ export const HistoryPanel: React.FC = () => {
 
       {tab === "wallet" && (
         <div style={{ display: "grid", gap: 14 }}>
+          {(() => {
+            const deletable = [
+              ...olderWallet.filter((item) => !item.loanId),
+              ...archiveBatches.flatMap((batch) => batch.entries.filter((item) => !item.loanId)),
+            ];
+            const ids = deletable.map((item) => item.id);
+            return ids.length > 0 ? (
+              <div className="row-actions" style={{ justifyContent: "flex-end", gap: 8 }}>
+                <span className="text-caption">{t("wallet.historySelected", { count: selectedHistoryIds.size })}</span>
+                <Button size="sm" variant="ghost" disabled={selectedHistoryIds.size === 0} onClick={() => deleteHistory([...selectedHistoryIds].filter((id) => ids.includes(id)), "wallet.deleteHistoryConfirm")}>
+                  {t("wallet.deleteSelectedHistory")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => deleteHistory(ids, "wallet.deleteHistoryConfirm")}>{t("wallet.deleteAllHistory")}</Button>
+              </div>
+            ) : null;
+          })()}
           {archiveBatches.length > 0 && (
             <Section title={t("wallet.historyArchive")} collapsible defaultOpen>
               <div className="item-list">
@@ -371,7 +405,7 @@ export const HistoryPanel: React.FC = () => {
                       <span className="text-footnote">{t("wallet.historyExpires", { date: formatDate(batch.expiresAt, { month: "short", day: "numeric", year: "numeric" }) })}</span>
                     </summary>
                     <div className="item-list">
-                      {batch.entries.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
+                      {batch.entries.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} selectable={!item.loanId} selected={selectedHistoryIds.has(item.id)} onToggle={() => toggleHistorySelection(item.id)} />)}
                     </div>
                   </details>
                 ))}
@@ -388,7 +422,7 @@ export const HistoryPanel: React.FC = () => {
                       <span className="wallet-movement-count">{entries.length}</span>
                     </summary>
                     <div className="item-list">
-                      {entries.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} />)}
+                      {entries.map((item) => <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} selectable={!item.loanId} selected={selectedHistoryIds.has(item.id)} onToggle={() => toggleHistorySelection(item.id)} />)}
                     </div>
                   </details>
                 ))}
@@ -408,6 +442,13 @@ export const HistoryPanel: React.FC = () => {
             <EmptyState title={t("wallet.historyEmpty")} description={t("wallet.internalCorrectionMarkerHint")} />
           ) : (
             <div className="item-list">
+              <div className="row-actions" style={{ justifyContent: "flex-end", gap: 8 }}>
+                <span className="text-caption">{t("wallet.historySelected", { count: selectedHistoryIds.size })}</span>
+                <Button size="sm" variant="ghost" disabled={selectedHistoryIds.size === 0} onClick={() => deleteHistory(internalCorrections.map((item) => item.id).filter((id) => selectedHistoryIds.has(id)), "wallet.deleteFixHistoryConfirm")}>
+                  {t("wallet.deleteSelectedHistory")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => deleteHistory(internalCorrections.map((item) => item.id), "wallet.deleteFixHistoryConfirm")}>{t("wallet.deleteAllHistory")}</Button>
+              </div>
               {internalCorrections.map((item) => {
                 const editable = mutable && item.date.slice(0, 7) === selectedMonthKey;
                 const edit = () => {
@@ -417,7 +458,7 @@ export const HistoryPanel: React.FC = () => {
                 const remove = () => {
                   if (editable && window.confirm(t("spending.confirmDelete"))) removeWalletEntry(item.id);
                 };
-                return <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} onEdit={editable ? edit : undefined} onDelete={editable ? remove : undefined} />;
+                return <WalletHistoryRow key={item.id} movement={item} settings={snapshot.settings} t={t} formatDate={formatDate} onEdit={editable ? edit : undefined} onDelete={editable ? remove : undefined} selectable selected={selectedHistoryIds.has(item.id)} onToggle={() => toggleHistorySelection(item.id)} />;
               })}
             </div>
           )}
@@ -529,12 +570,16 @@ const WalletHistoryRow: React.FC<{
   formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
   onEdit?: () => void;
   onDelete?: () => void;
-}> = ({ movement, settings, t, formatDate, onEdit, onDelete }) => {
+  selectable?: boolean;
+  selected?: boolean;
+  onToggle?: () => void;
+}> = ({ movement, settings, t, formatDate, onEdit, onDelete, selectable, selected, onToggle }) => {
   const out = movement.direction === "out";
   const displayCurrency = movement.displayCurrency ?? settings.walletCurrency ?? settings.baseCurrency;
   const showYear = movement.date.slice(0, 4) !== new Date().getFullYear().toString();
   return (
     <div className="item-row wallet-row" data-direction={movement.direction} data-tone={out ? "warning" : "success"}>
+      {selectable && <input type="checkbox" checked={selected ?? false} onChange={onToggle} aria-label={t("wallet.selectHistoryRow")} />}
       <div style={{ minWidth: 0, flex: "1 1 auto" }}>
         <div className="text-callout wallet-row-title">{resolveStoredText(movement.label, t)}</div>
         <div className="text-footnote">

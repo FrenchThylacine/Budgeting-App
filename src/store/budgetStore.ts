@@ -203,6 +203,8 @@ interface BudgetStore {
   sweepBudgetToPersonal: (note?: string) => void;
   updateWalletEntry: (id: string, patch: Partial<WalletEntry>, treatAdjustmentAsReset?: boolean) => void;
   removeWalletEntry: (id: string) => void;
+  /** Delete selected non-loan wallet history rows, including archived copies. */
+  removeWalletEntries: (ids: string[]) => void;
   closeMonth: (year: number, month: number, applyRollover: boolean) => void;
   recordBudgetApproval: (approval: Omit<BudgetApproval, "id" | "createdAt" | "decidedAt">) => void;
   /**
@@ -1383,6 +1385,34 @@ export const useBudgetStore = create<BudgetStore>((set, get) => ({
       "delete",
       storedText("audit.walletDeleted"),
       { id: idValue },
+    );
+  },
+
+  removeWalletEntries: (ids) => {
+    if (!get().isCurrentPeriodMutable()) return;
+    const requested = new Set(ids.filter(Boolean));
+    if (requested.size === 0) return;
+    commit(
+      set,
+      get,
+      (snapshot) => {
+        const removable = new Set(
+          Object.values(snapshot.years)
+            .flatMap((record) => record.walletEntries)
+            .filter((entry) => requested.has(entry.id) && !entry.loanId)
+            .map((entry) => entry.id),
+        );
+        if (removable.size === 0) return;
+        for (const record of Object.values(snapshot.years)) {
+          record.walletEntries = record.walletEntries.filter((entry) => !removable.has(entry.id));
+        }
+        snapshot.settings.walletHistoryArchive = (snapshot.settings.walletHistoryArchive ?? [])
+          .map((batch) => ({ ...batch, entries: batch.entries.filter((entry) => !removable.has(entry.id)) }))
+          .filter((batch) => batch.entries.length > 0);
+      },
+      "delete",
+      storedText("audit.walletDeleted"),
+      { ids: [...requested] },
     );
   },
 

@@ -102,6 +102,11 @@ export const WalletPanel: React.FC = () => {
   const convertLoan = useBudgetStore((s) => s.convertLoan);
   const mutable = useBudgetStore((s) => s.isCurrentPeriodMutable)();
   const walletCurrency = snapshot.settings.walletCurrency ?? snapshot.settings.baseCurrency;
+  const loanPartyLabel = (value?: string) => value === "Budget"
+    ? t("wallet.budget")
+    : value === "Person"
+    ? t("wallet.person")
+    : t("wallet.personal");
 
   const wallet = useMemo(() => walletState(snapshot), [snapshot]);
   const periods = useMemo(() => budgetPeriods(snapshot, walletCurrency), [snapshot, walletCurrency]);
@@ -427,7 +432,7 @@ export const WalletPanel: React.FC = () => {
       <Section title={t("wallet.loans")} collapsible defaultOpen={false} action={<Button size="sm" variant="secondary" onClick={() => setLoanOpen(true)} disabled={!mutable}><Plus size={14} /> {t("wallet.addLoan")}</Button>}>
         {loans.length === 0 ? <EmptyState title={t("wallet.ledgerEmpty")} description={t("wallet.ledgerEmptyBody")} /> : loans.map((loan) => (
           <div className="item-row" key={loan.id} style={{ flexWrap: "wrap" }}>
-            <div style={{ flex: 1 }}><strong>{loan.person}</strong><div className="text-footnote">{formatDate(loan.date)} · {formatMoney(loan.amount, loan.currency, snapshot.settings.currencyDisplayMode)} · {loan.direction === "lent" ? t("wallet.loanReceivable") : t("wallet.loanPayable")}</div></div>
+            <div style={{ flex: 1 }}><strong>{loan.person}</strong><div className="text-footnote">{formatDate(loan.date)} · {formatMoney(loan.amount, loan.currency, snapshot.settings.currencyDisplayMode)} · {loan.direction === "lent" ? t("wallet.loanReceivable") : t("wallet.loanPayable")} · {t("wallet.loanRoute", { source: loanPartyLabel(loan.source), destination: loanPartyLabel(loan.destination) })}</div></div>
             {!loan.returnedAt && !loan.convertedAt && <div className="row-actions"><Button size="sm" variant="ghost" onClick={() => { const value = window.prompt(t("wallet.repaymentAmount"), String(Math.max(0, loan.amount - (loan.repaidAmount ?? 0)))); if (value != null) repayLoan(loan.id, Number(value)); }}>{t("wallet.loanReturned")}</Button><Button size="sm" variant="ghost" onClick={() => { if (window.confirm(t("wallet.loanConvert") + "?")) convertLoan(loan.id); }}>{t("wallet.loanConvert")}</Button></div>}
             {mutable && <div className="row-actions"><Button size="sm" variant="ghost" icon onClick={() => setEditingLoan(loan)} aria-label={t("common.edit")}><Pencil size={15} /></Button><Button size="sm" variant="ghost" icon onClick={() => window.confirm(t("common.delete") + "?") && deleteLoan(loan.id)} aria-label={t("common.delete")}><Trash2 size={15} /></Button></div>}
             {(loan.returnedAt || loan.convertedAt) && <span className="text-footnote">{loan.convertedAt ? t("wallet.loanConverted") : t("wallet.loanReturned")}</span>}

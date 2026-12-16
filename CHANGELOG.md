@@ -9,6 +9,7 @@ with one small fix gets a patch rather than a new minor.
 
 | Version | What it was |
 | --- | --- |
+| **5.7.0** | Reconciles person-to-person loans once across Wallet and loan-inclusive balances and adds selectable history cleanup in Settings |
 | **5.6.3** | Keeps month-close carry decisions out of Wallet cash, hardens loan-total regressions, and completes loan/statistics labels |
 | **5.6.2** | Keeps historical Wallet budget and carry figures stable across exchange-rate refreshes |
 | **5.6.1** | Separates Wallet operation categories, classifies hidden internal corrections, and prevents minor-unit carry drift |
@@ -36,6 +37,25 @@ with one small fix gets a patch rather than a new minor.
 | **2.0.0**–**2.1.0** | Accounts, Excel import, dedicated editors, scenarios, swipe, the first identity |
 | **1.0.0**–**1.1.0** | The first working budget: activities, spending, wishlist, reports |
 | **0.1.0**–**0.2.0** | Before it was an application |
+
+## 5.7.0 — 2026-12-16 — Loan display and history cleanup
+
+- Person-to-person loan-linked ledger rows contribute their cash movement exactly
+  once; signed outstanding principal is then reconciled in the loan-inclusive
+  and Personal figures. This restores the reported Wallet `$1,409`, loan-
+  inclusive `$409`, Personal `$407`, and Budget `$0` state after the carry fix.
+- Loan rows now identify the route explicitly (for example, `Personal →
+  Person`) alongside their receivable/payable status, so a payable loan cannot
+  be mistaken for ordinary wallet cash.
+- Settings → Financial history now supports selecting non-loan wallet rows and
+  Fix rows, deleting the selected entries, or deleting all entries in the
+  current history view. Archived copies are removed with their source rows;
+  linked loan rows are protected from bulk deletion so loan records cannot be
+  orphaned. Each destructive action requires confirmation and records an audit
+  deletion.
+- Added regressions for ordinary-vs-loan totals, selected history deletion,
+  archive cleanup, and preservation of linked loan rows. No database migration
+  is required; the existing snapshot and wallet-entry records are reused.
 
 ## 5.6.3 — 2026-12-16 — Wallet cash and loan-total corrections
 
