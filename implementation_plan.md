@@ -18,7 +18,7 @@ This is the active engineering tracker. A checkbox is ticked only after implemen
 - [x] Update README, architecture/testing guides, and the detailed 5.6.3 changelog entry.
 - [x] Bump package metadata to 5.6.3 and keep lockfile metadata aligned.
 - [x] Run full tests (1,077 passing / 84 skipped), frontend/server builds, and `git diff --check`.
-- [x] Commit the verified fix (`a648b3b`, `fix: keep loan totals and month carry accounting separate`).
+- [x] Commit the verified fix (`ac426f8`, `fix: keep loan totals and month carry accounting separate`).
 - [ ] Push the verified commits if GitHub credentials are available; **blocked in this environment** because Git cannot read a GitHub username/token over the HTTPS remote. The local commits are ready at `ac426f8`, `6c7bf33`, and `aa1b394`.
 
 **Current verification evidence:** `npm test` reports 1,077 passing and 84
