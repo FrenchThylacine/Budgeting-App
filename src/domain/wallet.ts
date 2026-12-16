@@ -92,6 +92,10 @@ export const CARRY_IN_ADJUSTMENT_TYPE: WalletEntryType = "budget-carry";
 
 /** How much a ledger entry changes the amount of cash held. */
 export function walletEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanId">): number {
+  // Loan-linked rows are kept in the ledger for history, but the headline
+  // Wallet Balance is the amount excluding loans. The loan-inclusive card
+  // adds their cash movements back explicitly below.
+  if (entry.loanId) return 0;
   // A budget→personal transfer is an internal reclassification. Treating it as
   // an inflow or an outflow would make the total cash jump for a move that
   // did not involve any money leaving or arriving.
@@ -108,6 +112,9 @@ export function walletEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanI
 
 /** How much a ledger entry changes the allocated budget still available. */
 export function budgetEffect(entry: Pick<WalletEntry, "type" | "amount" | "loanBudgetEffect" | "loanId">): number {
+  // Ordinary Budget Balance excludes every loan-linked movement. The separate
+  // loanBudgetEffect reconciliation is applied only to the with-loans view.
+  if (entry.loanId) return 0;
   if ("loanBudgetEffect" in entry && entry.loanBudgetEffect != null) return entry.loanBudgetEffect;
   if (entry.type === ALLOCATION_TYPE) return entry.amount;
   if (entry.type === TRANSFER_TYPE) return -entry.amount;
@@ -224,11 +231,11 @@ export function walletMovementsForMonth(
 }
 
 export interface WalletState {
-  /** Actual cash held, including principal received or lent. */
+  /** Actual ordinary cash held, excluding every loan-linked movement. */
   walletBalance: number;
   /** Net outstanding receivables less payables, excluding settled loans. */
   loanBalance: number;
-  /** Cash plus receivables less payables. */
+  /** Ordinary cash plus active loan-linked cash movements. */
   totalWithLoans: number;
   /** Allocated budget money still available, carried across months. */
   budgetRemaining: number;
@@ -332,9 +339,9 @@ function compose(
   /*
    * Spending is part of the balance, and was missed here at first.
    *
-   * `walletBalance` is every ledger movement, minus budget spending. Loan
-   * principal is real cash when it is received or lent; the signed outstanding
-   * balance below then reconciles that cash in the loan-inclusive card.
+   * `walletBalance` is every ordinary ledger movement, minus budget spending.
+   * Loan-linked rows are deliberately omitted; the loan-inclusive card adds
+   * their cash movements back explicitly.
    *
    * Charged in the currency the transaction was recorded in, for the same
    * reason everything else here is: a €40 lunch reduces the euros.
@@ -495,7 +502,10 @@ export function walletState(snapshot: BudgetSnapshot): WalletState {
   const loanBudgetEffect = entries
     .filter((entry) => entry.loanId && activeLoanIds.has(entry.loanId))
     .reduce((total, entry) => total + base(entry.loanBudgetEffect ?? 0, entry.currency, entry), 0);
-  const totalWithLoans = walletBalance + loanBalance;
+  const loanCashEffect = entries
+    .filter((entry) => entry.loanId && activeLoanIds.has(entry.loanId))
+    .reduce((total, entry) => total + base(walletEffect({ ...entry, loanId: undefined }), entry.currency, entry), 0);
+  const totalWithLoans = walletBalance + loanCashEffect;
   const budgetRemainingWithLoans = budgetRemaining - loanBudgetEffect;
 
   return {

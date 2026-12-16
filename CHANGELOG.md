@@ -9,6 +9,7 @@ with one small fix gets a patch rather than a new minor.
 
 | Version | What it was |
 | --- | --- |
+| **5.7.1** | Keeps Wallet Balance and Budget/Personal balances loan-free while adding every active loan movement only to the loan-inclusive total |
 | **5.7.0** | Reconciles person-to-person loans once across Wallet and loan-inclusive balances and adds selectable history cleanup in Settings |
 | **5.6.3** | Keeps month-close carry decisions out of Wallet cash, hardens loan-total regressions, and completes loan/statistics labels |
 | **5.6.2** | Keeps historical Wallet budget and carry figures stable across exchange-rate refreshes |
@@ -37,6 +38,17 @@ with one small fix gets a patch rather than a new minor.
 | **2.0.0**–**2.1.0** | Accounts, Excel import, dedicated editors, scenarios, swipe, the first identity |
 | **1.0.0**–**1.1.0** | The first working budget: activities, spending, wishlist, reports |
 | **0.1.0**–**0.2.0** | Before it was an application |
+
+## 5.7.1 — 2026-12-16 — Loan-free headline balances
+
+- Wallet Balance now excludes every loan-linked movement, regardless of whether
+  the loan is Personal, Budget, or another Person relationship.
+- Total including active loans adds those active loan movements once, so the
+  `$1,000` loan appears in the loan-inclusive card rather than inflating the
+  ordinary Wallet, Personal, or Budget cards. The reported Personal `$407` /
+  Budget `$0` state is covered by a focused regression.
+- Added loan-source coverage for budget-side and person-to-person movements;
+  no schema migration is required.
 
 ## 5.7.0 — 2026-12-16 — Loan display and history cleanup
 

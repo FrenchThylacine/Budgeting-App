@@ -260,13 +260,13 @@ export const WalletPanel: React.FC = () => {
 
           <div className="wallet-balance" data-tone="budget">
             <div className="text-footnote">{t("wallet.budgetRemaining")}</div>
-            <div className="money wallet-balance-value"><Total amount={wallet.budgetRemainingWithLoans} currency={walletCurrency} /></div>
+            <div className="money wallet-balance-value"><Total amount={wallet.budgetRemaining} currency={walletCurrency} /></div>
             <div className="text-caption">{t("wallet.budgetRemainingHint")}</div>
           </div>
 
           <div className="wallet-balance" data-tone="personal">
             <div className="text-footnote">{t("wallet.personalBalance")}</div>
-            <div className="money wallet-balance-value"><Total amount={wallet.personalBalanceWithLoans} currency={walletCurrency} /></div>
+            <div className="money wallet-balance-value"><Total amount={wallet.personalBalance} currency={walletCurrency} /></div>
             <div className="text-caption">{t("wallet.personalBalanceHint")}</div>
           </div>
         </div>

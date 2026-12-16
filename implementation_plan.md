@@ -2,10 +2,32 @@
 
 This is the active engineering tracker. A checkbox is ticked only after implementation **and** the relevant verification have both succeeded. "The code exists" is never sufficient.
 
-**Last updated:** 2026-12-16 (V5.7.0 verified) — stale local 5.0.1 work was discarded, `main` was reset to GitHub `origin/main` at 5.6.2, and the wallet/loan/history corrections were implemented and verified.
+**Last updated:** 2026-12-16 (V5.7.1 in progress) — the loan display semantics were clarified: ordinary Wallet/Budget/Personal balances exclude every loan-linked row, while the loan-inclusive card adds active loan movements once.
 
 
-**Version:** 5.7.0. See `CHANGELOG.md` for what each version was.
+**Version:** 5.7.1. See `CHANGELOG.md` for what each version was.
+
+## Follow-up correction — 2026-12-16 (5.7.1 loan-free headline balances)
+
+- [x] Reproduce the clarified requirement across Personal, Budget, and Person
+      loan routes: ordinary Wallet/Budget/Personal balances must exclude loan
+      rows, while the loan-inclusive card must include active loan movements.
+- [x] Update wallet derivation and presentation so all loan-linked entries are
+      excluded from ordinary balances and active loan movements are added once
+      to `totalWithLoans`.
+- [x] Add regressions for lending, borrowing, budget-side loans, and the
+      reported Personal `$407` / Budget `$0` state.
+- [x] Update 5.7.1 package metadata, README, architecture/testing guides, and
+      changelog with the clarified semantics.
+- [x] Run full tests/builds: 1,079 passing / 84 skipped, frontend/server builds,
+      and `git diff --check` all pass.
+- [ ] Commit the patch, then record the final hashes; push remains blocked by
+      missing GitHub credentials.
+
+**5.7.1 verification evidence:** Focused wallet suites pass (78/78). Full
+Vitest reports 1,079 passing / 84 skipped; frontend and server builds and
+whitespace checks pass. Database-dependent suites remain skipped without
+`TEST_DATABASE_URL`.
 
 ## Current bug-fix checkpoint — 2026-12-16 (5.6.2 → 5.6.3)
 

@@ -229,9 +229,9 @@ describe("money in and money out", () => {
     );
 
     const state = walletState(snapshot);
-    expect(state.walletBalance).toBe(-1);
+    expect(state.walletBalance).toBe(-11);
     expect(state.budgetRemaining).toBe(12);
-    expect(state.moneyIn).toBe(10);
+    expect(state.moneyIn).toBe(0);
     expect(state.moneyOut).toBe(0);
     expect(state.movements.find((item) => item.id === "legacy-fix")?.kind).toBe("fix");
     expect(state.movements.find((item) => item.id === "internal-fix")?.kind).toBe("fix");

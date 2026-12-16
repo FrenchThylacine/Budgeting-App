@@ -92,7 +92,7 @@ beforeEach(() => {
 });
 
 describe("the stored principal", () => {
-  it("keeps the loan-adjusted total stable as a personal loan is lent and fully repaid", () => {
+  it("keeps ordinary cash loan-free and includes the loan movement separately", () => {
     const before = walletState(useBudgetStore.getState().snapshot);
     useBudgetStore.getState().addLoan({
       direction: "lent", amount: 100, currency: "USD", person: "Sam",
@@ -100,8 +100,8 @@ describe("the stored principal", () => {
     });
     const lent = walletState(useBudgetStore.getState().snapshot);
     expect(lent.loanBalance).toBeCloseTo(100 / 1.16);
-    expect(lent.walletBalance).toBeCloseTo(before.walletBalance - 100 / 1.16);
-    expect(lent.totalWithLoans).toBeCloseTo(before.walletBalance);
+    expect(lent.walletBalance).toBeCloseTo(before.walletBalance);
+    expect(lent.totalWithLoans).toBeCloseTo(before.walletBalance - 100 / 1.16);
     expect(lent.budgetRemainingWithLoans + lent.personalBalanceWithLoans).toBeCloseTo(lent.totalWithLoans);
 
     const loanId = useBudgetStore.getState().snapshot.settings.loans![0].id;
@@ -113,7 +113,7 @@ describe("the stored principal", () => {
     expect(returned.budgetRemainingWithLoans + returned.personalBalanceWithLoans).toBeCloseTo(returned.totalWithLoans);
   });
 
-  it("keeps the loan-adjusted total stable when borrowed cash enters the wallet", () => {
+  it("keeps borrowed principal out of ordinary cash and includes it in the loan total", () => {
     const before = walletState(useBudgetStore.getState().snapshot);
     useBudgetStore.getState().addLoan({
       direction: "borrowed", amount: 100, currency: "USD", person: "Sam",
@@ -121,12 +121,11 @@ describe("the stored principal", () => {
     });
     const after = walletState(useBudgetStore.getState().snapshot);
 
-    // The cash really arrived, so Wallet Balance changes. The corresponding
-    // payable is already included in Total including active loans, so that net
-    // figure must not change and must not count the principal twice.
-    expect(after.walletBalance).toBeCloseTo(before.walletBalance + 100 / 1.16);
+    // Wallet Balance intentionally excludes the loan-linked cash row. The
+    // loan-inclusive card adds that movement back exactly once.
+    expect(after.walletBalance).toBeCloseTo(before.walletBalance);
     expect(after.loanBalance).toBeCloseTo(-100 / 1.16);
-    expect(after.totalWithLoans).toBeCloseTo(before.walletBalance);
+    expect(after.totalWithLoans).toBeCloseTo(before.walletBalance + 100 / 1.16);
     expect(after.personalBalanceWithLoans + after.budgetRemainingWithLoans).toBeCloseTo(after.totalWithLoans);
   });
 
@@ -144,11 +143,11 @@ describe("the stored principal", () => {
     });
 
     const state = walletState(useBudgetStore.getState().snapshot);
-    expect(state.walletBalance).toBeCloseTo(1407 / 1.16);
+    expect(state.walletBalance).toBeCloseTo(407 / 1.16);
     expect(state.budgetRemaining).toBe(0);
     expect(state.budgetRemainingWithLoans).toBe(0);
-    expect(state.personalBalanceWithLoans).toBeCloseTo(407 / 1.16);
-    expect(state.totalWithLoans).toBeCloseTo(407 / 1.16);
+    expect(state.personalBalance).toBeCloseTo(407 / 1.16);
+    expect(state.totalWithLoans).toBeCloseTo(1407 / 1.16);
   });
 
   it("classifies budget-side loans into the reconciled budget balance", () => {
@@ -158,7 +157,8 @@ describe("the stored principal", () => {
     });
     const state = walletState(useBudgetStore.getState().snapshot);
     expect(state.loanBalance).toBeCloseTo(100 / 1.16);
-    expect(state.budgetRemainingWithLoans).toBeCloseTo(0);
+    expect(state.budgetRemaining).toBeCloseTo(0);
+    expect(state.budgetRemainingWithLoans).toBeCloseTo(100 / 1.16);
     expect(state.budgetRemainingWithLoans + state.personalBalanceWithLoans).toBeCloseTo(state.totalWithLoans);
   });
 
