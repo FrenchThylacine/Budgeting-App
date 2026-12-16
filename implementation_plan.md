@@ -40,8 +40,9 @@ database and are unchanged by this patch.
 - [x] Add/update focused loan and balance regressions; focused suites pass (78 tests).
 - [x] Add the selectable Wallet/Fix history deletion controls to the Settings guide and changelog.
 - [x] Run full tests (1,079 passing / 84 skipped), frontend/server builds, update 5.7.0 metadata/docs, and `git diff --check`.
-- [ ] Commit; push remains blocked by
-      the existing GitHub credential limitation.
+- [x] Commit the verified 5.7.0 fix (`8432b07`, `fix: reconcile loan balances and clean wallet history`).
+- [ ] Push remains blocked by the existing GitHub credential limitation; the
+      local branch is ready for an authenticated `git push origin main`.
 
 **Follow-up verification evidence:** Focused wallet/history suites pass (78/78).
 Full Vitest reports 1,079 passing / 84 skipped, frontend build, server build,
